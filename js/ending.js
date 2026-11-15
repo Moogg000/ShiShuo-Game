@@ -16,6 +16,12 @@
     };
 
     function renderEnding(data, state) {
+        // 检查是否为 Bad End
+        if (state.badEnd) {
+            renderBadEnd(data, state);
+            return;
+        }
+
         var recorded = state.records.filter(function (record) { return record.mode !== 'omit'; });
         var blanks = state.records.filter(function (record) { return record.mode === 'omit'; });
         var dominant = window.Book.dominantGate(state, data) || data.gates[0];
@@ -80,14 +86,34 @@
         var closestLine = closest.lines[0];
         var farthestLine = farthest.lines[farthest.lines.length - 1];
         var comments = el('<div class="affinity-cards" style="margin-top:1.8rem"></div>');
+
+        // 知音赠言：若知音已隐退
+        var confidantTitle = state.confidantLost ? '昔日同调，今已陌路' : '知音赠言 · ' + closest.name;
+        var confidantText = state.confidantLost
+            ? '昔日同调，今已陌路。风声太紧，不敢相见。愿君珍重。'
+            : closestLine.text;
+        var confidantTrans = state.confidantLost
+            ? '（知音因风声隐退，未留赠言）'
+            : closestLine.trans + '（' + closestLine.source + '）';
+
         comments.appendChild(el('<div class="affinity-card">'
-            + '<span class="rel">知音赠言 · ' + closest.name + '</span>'
-            + '<h3>' + closestLine.text + '</h3>'
-            + '<p>' + closestLine.trans + '（' + closestLine.source + '）</p></div>'));
+            + '<span class="rel">' + confidantTitle + '</span>'
+            + '<h3>' + confidantText + '</h3>'
+            + '<p>' + confidantTrans + '</p></div>'));
+
+        // 诤友按语：若诤友已反水
+        var rivalTitle = state.rivalTurned ? '上书弹劾 · ' + farthest.name : '诤友按语 · ' + farthest.name;
+        var rivalText = state.rivalTurned
+            ? '此人心术不正，笔下尽是悖谬之言，请王法处置！'
+            : farthestLine.text;
+        var rivalTrans = state.rivalTurned
+            ? '（诤友因风声反水，上书弹劾）'
+            : farthestLine.trans + '（' + farthestLine.source + '）';
+
         comments.appendChild(el('<div class="affinity-card far">'
-            + '<span class="rel">诤友按语 · ' + farthest.name + '</span>'
-            + '<h3>' + farthestLine.text + '</h3>'
-            + '<p>' + farthestLine.trans + '（' + farthestLine.source + '）</p></div>'));
+            + '<span class="rel">' + rivalTitle + '</span>'
+            + '<h3>' + rivalText + '</h3>'
+            + '<p>' + rivalTrans + '</p></div>'));
         body.appendChild(comments);
 
         // ── 心境变迁：初始 vs 最终坐标轴 ──
@@ -144,7 +170,7 @@
             + '</div>');
         body.appendChild(evolutionCard);
 
-        // ── 书的命运 ──
+        // ── 书的命运（刊行四档）──
         var fate = renderFate(data, state, hadDirect);
         body.appendChild(el('<div class="fate-card">'
             + '<span class="overline">书的命运</span>'
@@ -164,6 +190,43 @@
         body.appendChild(actions);
     }
 
+    function renderBadEnd(data, state) {
+        var variant = state.badEnd;
+        var title = variant.title || '绝笔';
+        var lead = variant.lead || '';
+        var text = variant.text || '';
+
+        body.appendChild(el('<div class="scene-card badend-card">'
+            + '<span class="place">风声尽头</span>'
+            + '<h2>' + title + '</h2>'
+            + '<p class="scene-text">' + lead + '</p>'
+            + '<p class="scene-text" style="margin-top:1rem">' + text + '</p>'
+            + '</div>'));
+
+        // 显示最终书稿概览
+        var recorded = state.records.filter(function (r) { return r.mode !== 'omit'; });
+        var blanks = state.records.filter(function (r) { return r.mode === 'omit'; });
+        body.appendChild(el('<div class="scene-card" style="margin-top:1.6rem">'
+            + '<span class="place">遗稿概览</span>'
+            + '<h2>未完之书</h2>'
+            + '<p class="scene-text">全书历九事，记' + recorded.length + '事，' + (blanks.length > 0 ? '阙' + blanks.length + '处。' : '无阙。') + '</p>'
+            + '<p class="scene-text" style="margin-top:0.5rem;color:#762f27">风声 ' + state.pressure + ' / ' + data.pressure.max + ' · 终因直笔招祸</p>'
+            + '</div>'));
+
+        // 行动：导出 PDF、焚稿重来
+        var actions = el('<div class="ending-actions">'
+            + '<button id="btn-export-pdf-badend">导出此局 PDF</button>'
+            + '<button id="btn-restart-badend">焚稿，另编一卷</button></div>');
+        actions.querySelector('#btn-export-pdf-badend').addEventListener('click', function () {
+            exportBookAsPDF();
+        });
+        actions.querySelector('#btn-restart-badend').addEventListener('click', function () {
+            window.Book.clearState();
+            window.location.href = 'origin.html';
+        });
+        body.appendChild(actions);
+    }
+
     function renderFate(data, state, hadDirect) {
         var submitted = state.finale && state.finale.fate === 'submitted';
         var deleted = state.finale && state.finale.deletion;
@@ -176,26 +239,26 @@
                     + '多年以后，若有人在残卷里读到那几段直笔，未必知道：那是一位门客在风声最紧的日子里，一笔一笔留下的。'
             };
         }
+
+        // 刊行四档：根据压力值决定
+        var tier = window.Book.getPublicationTier(state, data);
+        var pressure = state.pressure || 0;
+
         if (deleted) {
             return {
-                title: '有阙之书',
-                text: '书成呈王，刻本行世。识书的读者翻到那几页，见墨迹忽然轻了、阙了、挪进玩笑里去了——'
-                    + '他们停下来，想了想，明白了。阙处无声，而无声处，人人听见。'
+                title: '有阙之书' + tier.titleSuffix,
+                text: tier.text
             };
         }
         if (!hadDirect) {
             return {
-                title: '全本行世',
-                text: '书成呈王，刻本行世，一时间洛阳纸贵。可你夜里翻检自己的书，总觉得它太干净了——'
-                    + '风声从没为你停过，只是你从来没给过它理由。'
-                    + '这本书会流传很久。它只是不太疼。'
+                title: '全本行世' + tier.titleSuffix,
+                text: tier.text
             };
         }
         return {
-            title: '全本行世',
-            text: '书成呈王，一字未删，刻本行世。那些直笔就这样印在纸上，印在每一个后来者的眼睛里。'
-                + '有司的目光扫过又移开——也许是不屑，也许是来不及。你不去想。'
-                + '你只知道：那些险些死了第二遍的人，从今往后，死不掉了。'
+            title: '全本行世' + tier.titleSuffix,
+            text: tier.text
         };
     }
 
@@ -517,6 +580,7 @@ function generatePrintHTML(params) {
                 color: #2c2c2c;
                 margin: 0;
                 padding: 0 2cm;
+                position: relative;
             }
             h1, h2, h3, h4, h5 {
                 font-family: 'ChillSerif', serif;
@@ -559,6 +623,11 @@ function generatePrintHTML(params) {
             .pdf-axis-bar::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #666666 0%, #dddddd 48%, #666666 100%); border-radius: 0.18rem; }
             .pdf-axis-bar i { position: absolute; top: 50%; left: 50%; width: 0.8rem; height: 0.8rem; border: 2px solid #555555; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 3px rgba(238, 238, 238, 0.9); transform: translate(-50%, -50%); }
             .pdf-axis-labels { display: flex; justify-content: space-between; color: #555555; font-size: 8pt; letter-spacing: 0.05em; margin-top: 0.12rem; }
+            .pdf-axis-label { margin-top:0.6em; font-size:0.9em; color:#555; }
+            .pdf-axis-group { margin: 0.5em 0 1.5em 0; }
+            .badend-page { background: #1a0a0a; color: #e8d5b7; padding: 2rem; border: 2px solid #762f27; }
+            .badend-page h2 { color: #c00; border-color: #762f27; }
+            .badend-page p { color: #e8d5b7; }
         </style>
     </head>
     <body>

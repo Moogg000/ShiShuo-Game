@@ -9,6 +9,8 @@
     var pressureDots = document.getElementById('pressure-dots');
     var pressureLabel = document.getElementById('pressure-label');
     var affinityMini = document.getElementById('affinity-mini');
+    var axisList = document.getElementById('axis-list');
+    var pressureNotes = document.getElementById('pressure-notes');
 
     var MODE_MARKS = {
         record: '直书',
@@ -20,6 +22,8 @@
 
     var data = null;
     var state = null;
+    var confidantSage = null;
+    var rivalSage = null;
 
     function el(html) {
         var template = document.createElement('template');
@@ -45,6 +49,7 @@
         renderPressure();
         renderAffinity();
         renderAxes();
+        renderPressureNotes();
     }
 
     function renderManuscript() {
@@ -53,7 +58,7 @@
             manuscriptBox.appendChild(el('<p class="ms-empty">行囊空空，尚未落笔。</p>'));
             return;
         }
-        state.records.forEach(function (record) {
+        state.records.forEach(function (record, idx) {
             var event = window.Book.eventById(data.events, record.eventId);
             var gate = record.gate ? window.Book.gateById(data.gates, record.gate) : null;
             var isBlank = record.mode === 'omit';
@@ -62,6 +67,16 @@
                 + '<span class="ms-gate">' + (isBlank ? '阙' : '《' + gate.name + '》') + '</span>'
                 + '<span class="ms-mode">' + MODE_MARKS[record.mode] + '</span>'
                 + '</div>');
+            // 销毁草稿时可点击移除
+            if (state.pendingRecordRemoval) {
+                item.style.cursor = 'pointer';
+                item.title = '点击销毁此条记录';
+                item.addEventListener('click', function () {
+                    window.Book.removeRecord(state, idx);
+                    window.Book.writeState(state);
+                    renderRail();
+                });
+            }
             manuscriptBox.appendChild(item);
         });
     }
@@ -75,11 +90,34 @@
         pressureLabel.textContent = data.pressure.meterLabel + ' ' + state.pressure + ' / ' + max;
     }
 
+    function renderPressureNotes() {
+        if (!pressureNotes) return;
+        pressureNotes.innerHTML = '';
+        var p = state.pressure || 0;
+        if (p >= 3) {
+            var notes = [];
+            notes.push('重门（德行、方正、雅量）已锁定，不可选');
+            if (state.confidantLost) notes.push('知音已隐退，不再现身');
+            else notes.push('知音将隐退，不再提供后话');
+            if (state.rivalTurned) notes.push('诤友已反水，化为密告者');
+            else notes.push('诤友将反水，后话变为威胁/劝诫');
+            pressureNotes.appendChild(el('<div class="pressure-note">' + notes.join('<br>') + '</div>'));
+        } else if (p >= 2) {
+            pressureNotes.appendChild(el('<div class="pressure-note">风声渐起，若再升至 3，重门将锁定、知音隐退、诤友反水</div>'));
+        } else if (p >= 1) {
+            pressureNotes.appendChild(el('<div class="pressure-note">风声初现，谨慎行事</div>'));
+        }
+    }
+
     function renderAffinity() {
         var match = window.Book.affinity(data.sages, state.axes);
+        confidantSage = match.closest;
+        rivalSage = match.farthest;
         state.closest = match.closest.id;
         state.farthest = match.farthest.id;
-        affinityMini.innerHTML = '知音 <strong>' + match.closest.name + '</strong> 与你同调。<br>诤友 <strong>' + match.farthest.name + '</strong> 与你道殊——路上多听他辩。';
+        var confidantName = state.confidantLost ? match.closest.name + '（已隐退）' : match.closest.name;
+        var rivalName = state.rivalTurned ? match.farthest.name + '（已反水）' : match.farthest.name;
+        affinityMini.innerHTML = '知音 <strong>' + confidantName + '</strong> 与你同调。<br>诤友 <strong>' + rivalName + '</strong> 与你道殊——路上多听他辩。';
     }
 
     // -3..3 映射到 8%..92%，与 origin.js 的三试坐标轴保持一致
@@ -89,7 +127,6 @@
     }
 
     function renderAxes() {
-        var axisList = document.getElementById('axis-list');
         if (!axisList) return;
         axisList.innerHTML = '';
         data.axes.forEach(function (axis) {
@@ -131,6 +168,7 @@
     }
 
     function finishChapter() {
+        var oldChapter = state.chapter;
         state.chapter += 1;
         state.eventIndex = 0;
 
@@ -149,18 +187,87 @@
                 + '<h2>' + (hit ? '风声' : '无事') + '</h2>'
                 + '<p class="scene-text">' + note.lead + '</p>'
                 + '<p class="scene-text" style="margin-top:0.8rem">' + note.text + '</p></div>'));
-            var actions = el('<div class="flow-actions"><button class="continue-button">继续南下<span>→</span></button></div>');
-            actions.querySelector('button').addEventListener('click', function () {
-                if (state.chapter === 5) showFinale();
-                else showChapterIntro();
-            });
+
+            // 压力≥3 时，在此节点触发机制变化（知音隐退、诤友反水、重门锁定）
+            if (hit && !state.confidantLost) {
+                state.confidantLost = true;
+            }
+            if (hit && !state.rivalTurned) {
+                state.rivalTurned = true;
+            }
+
+            // 章节末提供降压机会（仅一次）
+            var actions = el('<div class="flow-actions"></div>');
+            if (hit && state.pressure >= 3 && !state.reliefUsed) {
+                // 先显示风声节点，再提供降压
+                var btn = el('<button class="continue-button">查看应对之策<span>→</span></button>');
+                btn.addEventListener('click', function () {
+                    showReliefPanel();
+                });
+                actions.appendChild(btn);
+            } else {
+                var btn = el('<button class="continue-button">继续南下<span>→</span></button>');
+                btn.addEventListener('click', function () {
+                    if (state.chapter === 5) showFinale();
+                    else showChapterIntro();
+                });
+                actions.appendChild(btn);
+            }
             flow.appendChild(actions);
+            return;
+        }
+
+        // 其他章节末（第2、4章）也提供降压机会
+        if ((oldChapter === 2 || oldChapter === 4) && state.pressure >= 3 && !state.reliefUsed) {
+            window.Book.writeState(state);
+            showReliefPanel();
             return;
         }
 
         window.Book.writeState(state);
         if (state.chapter === 5) showFinale();
         else showChapterIntro();
+    }
+
+    // ── 降压面板 ─────────────────────────────
+    function showReliefPanel() {
+        refreshHeader();
+        stageStep.textContent = '抉择';
+        flow.innerHTML = '';
+        flow.appendChild(el('<div class="scene-card">'
+            + '<span class="place">途中 · 暂歇</span>'
+            + '<h2>风声正紧，须得自处</h2>'
+            + '<p class="scene-text">你感到府中的目光如芒在背。不如趁此机会，设法平息一二——但代价是什么？</p></div>'));
+
+        var panel = el('<div class="record-panel">'
+            + '<p class="record-prompt">选择一条路，风声 -1，但代价永不可逆：</p>'
+            + '<div class="mode-list"></div></div>');
+
+        var modeList = panel.querySelector('.mode-list');
+        var options = data.pressure.reliefOptions || [];
+        options.forEach(function (opt) {
+            var button = el('<button class="mode-option" data-relief="' + opt.id + '">'
+                + '<strong>' + opt.label + '</strong><small>' + opt.desc + '</small></button>');
+            button.addEventListener('click', function () {
+                var success = window.Book.applyRelief(state, opt.id, data);
+                if (success) {
+                    panel.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+                    panel.appendChild(el('<p class="record-prompt" style="color:#762f27">已行。风声稍减，但代价已刻在骨上。</p>'));
+                    var actions = el('<div class="flow-actions"><button class="continue-button">继续南下<span>→</span></button></div>');
+                    actions.querySelector('button').addEventListener('click', function () {
+                        window.Book.writeState(state);
+                        renderRail();
+                        if (state.chapter === 5) showFinale();
+                        else if (state.eventIndex >= currentChapterEvents().length) finishChapter();
+                        else showEvent();
+                    });
+                    panel.appendChild(actions);
+                }
+            });
+            modeList.appendChild(button);
+        });
+        flow.appendChild(panel);
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     // ── 事件流程：遇事 → 应对 → 后话 → 落笔 ─────────────────────────────
@@ -219,14 +326,45 @@
             if (index === choiceIndex) button.classList.add('is-correct');
         });
 
+        // 知音/诤友分流逻辑
+        var isConfidant = (confidantSage && sage.id === confidantSage.id);
+        var isRival = (rivalSage && sage.id === rivalSage.id);
+        var aftermathText = aftermath.text;
+        var aftermathLead = aftermath.lead;
+        var axisPenalty = null;
+
+        if (state.pressure >= 3) {
+            if (isConfidant && !state.confidantLost) {
+                // 知音隐退
+                aftermathLead = '你原指望那位知音现身，可席间空无一人——';
+                aftermathText = '传来话儿：' + confidantSage.name + '已被监视，不敢再与你往来。往后的路，你得自己走。';
+                state.confidantLost = true;
+            } else if (isRival && !state.rivalTurned) {
+                // 诤友反水
+                aftermathLead = '那位诤友到了，神色却变了——';
+                aftermathText = rivalSage.name + '冷冷道：\"识时务者为俊杰。王府眼线遍布，你再写下去，别怪我不念旧交。\"';
+                state.rivalTurned = true;
+                // 轴线惩罚：向名教/理/慎各 -1
+                axisPenalty = { lijiao: -1, qingli: -1, kuangshen: -1 };
+            }
+        }
+
         var card = el('<div class="aftermath-card">'
             + '<div class="aftermath-head"><div class="portrait"><span>' + sage.name.charAt(0) + '</span></div>'
             + '<div class="who"><h3>' + sage.name + (sage.zi ? ' · ' + sage.zi : '') + '</h3><span class="role">' + sage.gate + '篇人物</span></div></div>'
-            + '<p class="lead">' + aftermath.lead + '</p>'
-            + '<p class="say">' + aftermath.text + '</p>'
+            + '<p class="lead">' + aftermathLead + '</p>'
+            + '<p class="say">' + aftermathText + '</p>'
             + '<blockquote><p>' + aftermath.quote + '</p><small>' + aftermath.quoteSource + ' —— ' + aftermath.quoteTrans + '</small></blockquote>'
             + '</div>');
         sceneCard.parentNode.insertBefore(card, sceneCard.nextSibling);
+
+        // 右侧栏备注轴线变化
+        if (axisPenalty) {
+            Object.keys(axisPenalty).forEach(function (axisId) {
+                state.axes[axisId] = window.Book.clampAxis((state.axes[axisId] || 0) + axisPenalty[axisId]);
+            });
+            renderRail();
+        }
 
         var recordPanel = buildRecordPanel(event, choiceIndex);
         card.parentNode.insertBefore(recordPanel, card.nextSibling);
@@ -280,11 +418,14 @@
         event.suggested_gates.forEach(function (gateId) {
             var gate = window.Book.gateById(data.gates, gateId);
             if (!gate) return;
-            var button = el('<button class="gate-option" data-gate="' + gateId + '">'
-                + '<strong>《' + gate.name + '》</strong><small>' + gate.figures + '</small></button>');
-            button.addEventListener('click', function () {
-                commitRecord(event, choiceIndex, mode, gateId, panel);
-            });
+            var locked = window.Book.isGateLocked(state, data, gateId);
+            var button = el('<button class="gate-option' + (locked ? ' locked' : '') + '" data-gate="' + gateId + '"' + (locked ? ' disabled' : '') + '>'
+                + '<strong>《' + gate.name + '》</strong><small>' + gate.figures + (locked ? ' · 风声太紧，暂不可入' : '') + '</small></button>');
+            if (!locked) {
+                button.addEventListener('click', function () {
+                    commitRecord(event, choiceIndex, mode, gateId, panel);
+                });
+            }
             picker.appendChild(button);
         });
         panel.querySelector('.mode-list').hidden = true;
@@ -298,13 +439,13 @@
 
         var choice = event.choices[choiceIndex];
         Object.keys(choice.axes || {}).forEach(function (axisId) {
-            state.axes[axisId] = (state.axes[axisId] || 0) + choice.axes[axisId];
+            state.axes[axisId] = window.Book.clampAxis((state.axes[axisId] || 0) + choice.axes[axisId]);
         });
 
         var pressureDelta = 0;
         if (event.censored) {
             pressureDelta = data.eventsData.record.pressureLabels[mode] || 0;
-            state.pressure = Math.min(data.pressure.max, state.pressure + pressureDelta);
+            window.Book.addPressure(state, pressureDelta, 'record:' + event.id + ':' + mode, data);
         }
 
         // 锁定按钮
@@ -367,9 +508,36 @@
                 actionsBox.appendChild(button);
                 return;
             }
-            decideDeletion();
+            // Beats 结束后，检查 Bad End
+            checkBadEndTrigger();
         }
         nextBeat();
+    }
+
+    function checkBadEndTrigger() {
+        var request = data.finale.requestDelete;
+        var target = findCensorTarget();
+        var hasCensoredDirect = state.records.some(function (r) {
+            var ev = window.Book.eventById(data.events, r.eventId);
+            return ev && ev.censored && r.mode === 'record';
+        });
+
+        // 压力≥4 且有敏感直书记录，且（未处置或处置后仍坚持全本）→ Bad End
+        if (state.pressure >= 4 && hasCensoredDirect) {
+            // 如果还没进入处置流程，先进入处置
+            if (!state.finale || !state.finale.deletion) {
+                if (target) {
+                    decideDeletion(); // 让玩家先处置
+                    return;
+                }
+            }
+            // 如果已经处置过，或没有可处置的目标（理论上不应发生），直接判定 Bad End
+            // 但按设计：处置后若仍选「全本呈上」，在 ending.js 中由刊行档位 4 处理
+            // 这里只处理「拒绝处置/无法处置」直接进 Bad End 的情况
+            decideSubmission(); // 正常进入提交抉择，Bad End 由 ending.js 的刊行档位 4 兜底
+            return;
+        }
+        decideSubmission();
     }
 
     function decideDeletion() {
@@ -448,6 +616,16 @@
         flow.appendChild(panel);
         panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+
+    // ── 注册压力阈值回调 ─────────────────────────────
+    window.Book.setPressureThresholdCallback(function (threshold, state, data) {
+        if (threshold === 3) {
+            // 压力跨越 3：知音隐退、诤友反水、重门锁定
+            if (!state.confidantLost) state.confidantLost = true;
+            if (!state.rivalTurned) state.rivalTurned = true;
+            renderRail();
+        }
+    });
 
     // ── 启动 ─────────────────────────────
     window.Book.loadData().then(function (loaded) {

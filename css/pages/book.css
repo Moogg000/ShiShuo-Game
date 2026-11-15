@@ -147,7 +147,35 @@
     .journey-layout .book-rail { position: static; border-left: 0; border-top: 1px solid rgba(65, 52, 38, 0.25); padding: 1.4rem 0 0; }
 }
 @media (max-width: 620px) {
-    .affinity-cards { grid-template-columns: 1fr; }
+    .affinity-cards { grid-template: 1fr; }
     .toc-row { grid-template-columns: 4.2rem 1fr; }
     .toc-row .toc-count { grid-column: 1 / -1; }
 }
+
+/* ── 风声侧栏备注 ─────────────────────────── */
+.pressure-notes { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid rgba(65, 52, 38, 0.2); }
+.pressure-note { color: #762f27; font-size: 0.72rem; line-height: 2; margin: 0.4rem 0; }
+.pressure-note br { content: ''; display: block; margin: 0.2rem 0; }
+
+/* ── 灰化门类（风声太紧不可选） ─────────────────────────── */
+.gate-option.locked { opacity: 0.35; cursor: not-allowed; background: rgba(240, 235, 225, 0.5) !important; border-color: rgba(104, 82, 63, 0.15) !important; }
+.gate-option.locked strong { color: #a08f7a !important; }
+.gate-option.locked small { color: #b09f8a !important; }
+.gate-option.locked:hover { background: rgba(240, 235, 225, 0.5) !important; border-color: rgba(104, 82, 63, 0.15) !important; }
+
+/* ── Bad End 卡片 ─────────────────────────── */
+.badend-card { border: 2px solid #762f27; background: rgba(26, 10, 10, 0.92); color: #e8d5b7; padding: 1.8rem 2rem; }
+.badend-card::before { background: #762f27 !important; }
+.badend-card .place { color: #c00 !important; }
+.badend-card h2 { color: #f5c842 !important; }
+.badend-card .scene-text { color: #e8d5b7 !important; }
+.badend-card a, .badend-card button { border-color: #c00 !important; color: #f5c842 !important; }
+.badend-card a:hover, .badend-card button:hover { background: #762f27 !important; color: #fff !important; }
+
+/* ── 降压面板额外样式 ─────────────────────────── */
+.record-panel .mode-option[data-relief] { border-color: rgba(192, 0, 0, 0.3); }
+.record-panel .mode-option[data-relief]:hover { border-color: #c00; background: rgba(255, 240, 235, 0.9); }
+.record-panel .mode-option[data-relief] strong { color: #762f27; }
+
+/* ── 记录项可点击销毁时的提示 ─────────────────────────── */
+.ms-item[style*="cursor: pointer"]:hover { background: rgba(192, 0, 0, 0.05); }
