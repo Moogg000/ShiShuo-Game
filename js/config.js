@@ -2,14 +2,8 @@
     // 集中配置加载器：读取 config.json，失败时回退到内置默认配置。
     // 所有页面脚本通过 window.ShiShuoConfigReady 获取配置。
     const defaultConfig = {
-        grace: {
-            initial: 12,
-            correctAnswerBonus: 6,
-            adviceCost: 3
-        },
         backgrounds: {
-            title: 'assets/images/bg.png',
-            pages: ['bg_banboo.png', 'bg_ju.png', 'bg_lan.png', 'bg_lian.png', 'bg_mei.png']
+            title: 'assets/images/bg.png'
         }
     };
 
@@ -41,8 +35,6 @@
         });
 
     window.ShiShuoConfigReady = request.then(function (loaded) {
-        const config = loaded ? mergeConfig(defaultConfig, loaded) : defaultConfig;
-        window.ShiShuoConfig = config;
-        return config;
+        return loaded ? mergeConfig(defaultConfig, loaded) : defaultConfig;
     });
 }());

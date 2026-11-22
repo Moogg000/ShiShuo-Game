@@ -1,10 +1,10 @@
 // 世说编书人 · 本地预览服务器
-// 监听 127.0.0.1:8787，静态托管当前目录
+// 监听 127.0.0.1:8787（可用 PORT 环境变量覆盖），静态托管当前目录
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = 8787;
+const PORT = Number(process.env.PORT) || 8787;
 const HOST = '127.0.0.1';
 const ROOT = process.cwd();
 
@@ -14,13 +14,8 @@ const MIME = {
     '.js': 'application/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
     '.ico': 'image/x-icon',
-    '.woff': 'font/woff',
-    '.woff2': 'font/woff2',
-    '.svg': 'image/svg+xml',
-    '.txt': 'text/plain; charset=utf-8'
+    '.woff': 'font/woff'
 };
 
 const server = http.createServer((req, res) => {

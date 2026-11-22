@@ -1,7 +1,16 @@
 (function () {
-    // 《世说》编书人：新玩法的共享状态与数据加载模块。
-    // 旧玩法的 state.js（风度值）保持不动，两套互不影响。
+    // 《世说》编书人：共享状态、数据加载与通用工具模块。
+    // 自持存档（localStorage: shishuo-book-v1），不依赖其他玩法模块。
     var STORAGE_KEY = 'shishuo-book-v1';
+
+    // 记录模式 → 中文标记（全流程统一）
+    var MODE_MARKS = {
+        record: '直书',
+        euphemism: '微词',
+        cut: '削事存言',
+        demoted: '降门',
+        omit: '留白'
+    };
 
     function freshState() {
         return {
@@ -10,21 +19,16 @@
             originDone: false,
             axes: { lijiao: 0, qingli: 0, kuangshen: 0 },
             initialAxes: null,
-            closest: null,
-            farthest: null,
             chapter: 2,
             eventIndex: 0,
             records: [],
             pressure: 0,
-            pressureLog: [],
             finale: null,
             badEnd: null,
             reliefUsed: false,
             confidantLost: false,
             rivalTurned: false,
-            lockedGates: [],
-            confidantId: null,
-            rivalId: null
+            lockedGates: []
         };
     }
 
@@ -110,24 +114,33 @@
         return Math.max(-3, Math.min(3, num));
     }
 
+    // DOM 片段助手：把一段 HTML 字符串转成单个元素节点
+    function el(html) {
+        var template = document.createElement('template');
+        template.innerHTML = html.trim();
+        return template.content.firstElementChild;
+    }
+
+    // 轴线坐标（-3..3）→ 百分比（8%..92%），全流程统一
+    function axisPercent(value) {
+        return 50 + (clampAxis(value) / 3) * 42;
+    }
+
     // 注册压力阈值跨越回调（由 journey.js 注入）
     function setPressureThresholdCallback(cb) {
         pressureThresholdCallback = cb;
     }
 
     // 统一压力增减入口
-    function addPressure(state, delta, source, data) {
+    function addPressure(state, delta, data) {
         var oldPressure = state.pressure || 0;
         var maxPressure = (data && data.pressure && data.pressure.max) || 4;
-        var newPressure = Math.max(0, Math.min(maxPressure, oldPressure + delta));
-        state.pressure = newPressure;
-        state.pressureLog = state.pressureLog || [];
-        state.pressureLog.push({ delta: delta, source: source, old: oldPressure, new: newPressure, chapter: state.chapter, eventIndex: state.eventIndex });
+        state.pressure = Math.max(0, Math.min(maxPressure, oldPressure + delta));
 
         // 跨阈值检测（3 和 4）
         var thresholds = [3, 4];
         thresholds.forEach(function (t) {
-            if (oldPressure < t && newPressure >= t && pressureThresholdCallback) {
+            if (oldPressure < t && state.pressure >= t && pressureThresholdCallback) {
                 pressureThresholdCallback(t, state, data);
             }
         });
@@ -151,7 +164,7 @@
     }
 
     // 结局：书稿归门统计（仅记入的条目，含微词/削事/降门，不含留白）。
-    function gateTally(state, data) {
+    function gateTally(state) {
         var tally = {};
         state.records.forEach(function (record) {
             if (!record.gate) return;
@@ -162,7 +175,7 @@
     }
 
     function dominantGate(state, data) {
-        var tally = gateTally(state, data);
+        var tally = gateTally(state);
         var best = null;
         var bestCount = 0;
         data.gates.forEach(function (gate) {
@@ -201,7 +214,7 @@
         if (!opt) return false;
 
         // 风声 -1
-        addPressure(state, -1, 'relief:' + optionId, data);
+        addPressure(state, -1, data);
 
         // 永久代价
         var cost = opt.permanentCost;
@@ -211,7 +224,7 @@
             // 由 UI 让玩家选择具体记录，这里只标记待处理
             state.pendingRecordRemoval = true;
         } else if (cost.type === 'axis_shift_and_gate_lock') {
-            var delta = opt.axisDelta || { lijiao: -1, qingli: -1, kuangshen: -1 };
+            var delta = opt.axisDelta || {};
             Object.keys(delta).forEach(function (axisId) {
                 state.axes[axisId] = clampAxis((state.axes[axisId] || 0) + delta[axisId]);
             });
@@ -235,30 +248,28 @@
         return false;
     }
 
-    // 根据轴线决定 Bad End 变体（优先级：狂 > 情 > 名教）
+    // Bad End 变体判定：按 priority 从高到低（狂 > 情 > 名教），
+    // 返回第一个满足 when 条件（条件为「或」关系）的变体。
     function getBadEndVariant(state, data) {
         var variants = (data && data.pressure && data.pressure.badEndVariants) || [];
-        var axes = state.axes || { lijiao: 0, qingli: 0, kuangshen: 0 };
-        var kuangshen = axes.kuangshen || 0;
-        var qingli = axes.qingli || 0;
-        var lijiao = axes.lijiao || 0;
+        var axes = state.axes || {};
 
-        // 按优先级排序
-        var sorted = variants.slice().sort(function (a, b) {
-            var prio = { kuangshen: 3, qingli: 2, lijiao: 1 };
-            return (prio[b.axisCondition.priority] || 0) - (prio[a.axisCondition.priority] || 0);
-        });
-
-        // 找到第一个满足阈值的
-        for (var i = 0; i < sorted.length; i++) {
-            var v = sorted[i];
-            var axisVal = axes[v.axisCondition.priority] || 0;
-            if (axisVal > v.axisCondition.threshold) {
-                return v;
-            }
+        function matches(cond) {
+            var value = axes[cond.axis] || 0;
+            if (typeof cond.gt === 'number' && !(value > cond.gt)) return false;
+            if (typeof cond.lt === 'number' && !(value < cond.lt)) return false;
+            return true;
         }
-        // 兜底：返回第一个
-        return sorted[0] || null;
+
+        var sorted = variants.slice().sort(function (a, b) {
+            return (b.priority || 0) - (a.priority || 0);
+        });
+        for (var i = 0; i < sorted.length; i++) {
+            var when = sorted[i].when || [];
+            if (when.some(matches)) return sorted[i];
+        }
+        // 兜底：取优先级最低者
+        return sorted[sorted.length - 1] || null;
     }
 
     // 根据压力获取刊行档位
@@ -273,12 +284,64 @@
         return tiers[tiers.length - 1];
     }
 
+    // 心境变迁评语：对比初始与最终轴线，返回评语（无变化时返回空串）
+    function evaluateAxes(initialAxes, finalAxes) {
+        var map = {
+            lijiao: { pos: '你逐渐向自然靠拢，礼法不再是你心中的唯一准绳。', neg: '你越发看重名教与礼法，对人伦常理更加拘谨。' },
+            qingli: { pos: '你的情感变得更为外露，不再仅以理智克制自己。', neg: '你趋向冷静克制，情感被理性更深地掩埋。' },
+            kuangshen: { pos: '你变得更为锋芒毕露，不愿再默默忍耐。', neg: '你变得更加谨慎守默，不轻易对世事置喙。' }
+        };
+        var clauses = [];
+        var hasBigChange = false;
+        Object.keys(map).forEach(function (axisId) {
+            var delta = (finalAxes[axisId] || 0) - (initialAxes[axisId] || 0);
+            if (delta > 0) {
+                clauses.push(map[axisId].pos);
+                if (delta >= 2) hasBigChange = true;
+            } else if (delta < 0) {
+                clauses.push(map[axisId].neg);
+                if (-delta >= 2) hasBigChange = true;
+            }
+        });
+        if (clauses.length === 0) return '';
+        var text = '编书期间，你的性格发生了变化：' + clauses.join(' ');
+        if (hasBigChange) text += ' 这位门客在编书途中心境多变，不太专一。';
+        return text;
+    }
+
+    // 编者按正文（网页结局页与 PDF 共用）
+    function buildEditorNote(state, data) {
+        var recorded = state.records.filter(function (record) { return record.mode !== 'omit'; });
+        var blanks = state.records.filter(function (record) { return record.mode === 'omit'; });
+        var zhuanClauses = recorded.map(function (record) {
+            var event = eventById(data.events, record.eventId);
+            var choice = event.choices[record.choiceIndex];
+            return '于《' + event.title + '》' + choice.zhuan;
+        });
+        var dominant = dominantGate(state, data) || data.gates[0];
+        var text = '门客' + state.name + '，受命采魏晋轶事。所历九事，记' + recorded.length + '，'
+            + (blanks.length > 0 ? '阙' + blanks.length + '，' : '无阙，')
+            + '其取舍曰：' + (zhuanClauses.length > 0 ? zhuanClauses.join('；') + '。' : '未着一字。')
+            + '所记之卷，以《' + dominant.name + '》为最厚——' + dominant.closing
+            + (blanks.length > 0 ? '阙处不书，阙即是书。' : '');
+        var hadDirect = recorded.some(function (record) {
+            var event = eventById(data.events, record.eventId);
+            return event && event.censored && record.mode === 'record';
+        });
+        if (!hadDirect) text += '通卷无一字直笔——书安全地美丽着。';
+        return text;
+    }
+
     window.Book = {
+        MODE_MARKS: MODE_MARKS,
         loadData: loadData,
         freshState: freshState,
         readState: readState,
         writeState: writeState,
         clearState: clearState,
+        el: el,
+        clampAxis: clampAxis,
+        axisPercent: axisPercent,
         affinity: affinity,
         gateTally: gateTally,
         dominantGate: dominantGate,
@@ -292,6 +355,7 @@
         removeRecord: removeRecord,
         getBadEndVariant: getBadEndVariant,
         getPublicationTier: getPublicationTier,
-        clampAxis: clampAxis
+        evaluateAxes: evaluateAxes,
+        buildEditorNote: buildEditorNote
     };
 }());

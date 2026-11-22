@@ -12,24 +12,13 @@
     var axisList = document.getElementById('axis-list');
     var pressureNotes = document.getElementById('pressure-notes');
 
-    var MODE_MARKS = {
-        record: '直书',
-        euphemism: '微词',
-        cut: '削事存言',
-        demoted: '降门',
-        omit: '留白'
-    };
+    var el = window.Book.el;
+    var MODE_MARKS = window.Book.MODE_MARKS;
 
     var data = null;
     var state = null;
     var confidantSage = null;
     var rivalSage = null;
-
-    function el(html) {
-        var template = document.createElement('template');
-        template.innerHTML = html.trim();
-        return template.content.firstElementChild;
-    }
 
     function currentChapterMeta() {
         if (state.chapter === 5) return { title: data.finale.title, count: 0 };
@@ -90,13 +79,21 @@
         pressureLabel.textContent = data.pressure.meterLabel + ' ' + state.pressure + ' / ' + max;
     }
 
+    function heavyGateNames() {
+        var heavyGates = (data.pressure && data.pressure.heavyGates) || [];
+        return heavyGates.map(function (id) {
+            var gate = window.Book.gateById(data.gates, id);
+            return gate ? gate.name : id;
+        });
+    }
+
     function renderPressureNotes() {
         if (!pressureNotes) return;
         pressureNotes.innerHTML = '';
         var p = state.pressure || 0;
         if (p >= 3) {
             var notes = [];
-            notes.push('重门（德行、方正、雅量）已锁定，不可选');
+            notes.push('重门（' + heavyGateNames().join('、') + '）已锁定，不可选');
             if (state.confidantLost) notes.push('知音已隐退，不再现身');
             else notes.push('知音将隐退，不再提供后话');
             if (state.rivalTurned) notes.push('诤友已反水，化为密告者');
@@ -113,17 +110,9 @@
         var match = window.Book.affinity(data.sages, state.axes);
         confidantSage = match.closest;
         rivalSage = match.farthest;
-        state.closest = match.closest.id;
-        state.farthest = match.farthest.id;
         var confidantName = state.confidantLost ? match.closest.name + '（已隐退）' : match.closest.name;
         var rivalName = state.rivalTurned ? match.farthest.name + '（已反水）' : match.farthest.name;
         affinityMini.innerHTML = '知音 <strong>' + confidantName + '</strong> 与你同调。<br>诤友 <strong>' + rivalName + '</strong> 与你道殊——路上多听他辩。';
-    }
-
-    // -3..3 映射到 8%..92%，与 origin.js 的三试坐标轴保持一致
-    function axisMarkerPercent(value) {
-        var clamped = Math.max(-3, Math.min(3, value));
-        return 50 + (clamped / 3) * 42;
     }
 
     function renderAxes() {
@@ -133,7 +122,7 @@
             var value = state.axes[axis.id] || 0;
             axisList.appendChild(el('<div class="axis-row">'
                 + '<div class="axis-name">' + axis.name + '</div>'
-                + '<div class="axis-bar"><i style="left:' + axisMarkerPercent(value) + '%"></i></div>'
+                + '<div class="axis-bar"><i style="left:' + window.Book.axisPercent(value) + '%"></i></div>'
                 + '<div class="axis-labels"><span>' + axis.left.label + '</span><span>' + axis.right.label + '</span></div>'
                 + '</div>'));
         });
@@ -189,17 +178,14 @@
                 + '<p class="scene-text" style="margin-top:0.8rem">' + note.text + '</p></div>'));
 
             // 压力≥3 时，在此节点触发机制变化（知音隐退、诤友反水、重门锁定）
-            if (hit && !state.confidantLost) {
+            if (hit) {
                 state.confidantLost = true;
-            }
-            if (hit && !state.rivalTurned) {
                 state.rivalTurned = true;
             }
 
             // 章节末提供降压机会（仅一次）
             var actions = el('<div class="flow-actions"></div>');
-            if (hit && state.pressure >= 3 && !state.reliefUsed) {
-                // 先显示风声节点，再提供降压
+            if (hit && !state.reliefUsed) {
                 var btn = el('<button class="continue-button">查看应对之策<span>→</span></button>');
                 btn.addEventListener('click', function () {
                     showReliefPanel();
@@ -240,34 +226,50 @@
             + '<p class="scene-text">你感到府中的目光如芒在背。不如趁此机会，设法平息一二——但代价是什么？</p></div>'));
 
         var panel = el('<div class="record-panel">'
-            + '<p class="record-prompt">选择一条路，风声 -1，但代价永不可逆：</p>'
+            + '<p class="record-prompt">府中的目光如芒在背。你可以设法平息一二——或拒不从命：</p>'
             + '<div class="mode-list"></div></div>');
 
         var modeList = panel.querySelector('.mode-list');
         var options = data.pressure.reliefOptions || [];
         options.forEach(function (opt) {
-            var button = el('<button class="mode-option" data-relief="' + opt.id + '">'
+            var button = el('<button class="mode-option">'
                 + '<strong>' + opt.label + '</strong><small>' + opt.desc + '</small></button>');
             button.addEventListener('click', function () {
                 var success = window.Book.applyRelief(state, opt.id, data);
-                if (success) {
-                    panel.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-                    panel.appendChild(el('<p class="record-prompt" style="color:#762f27">已行。风声稍减，但代价已刻在骨上。</p>'));
-                    var actions = el('<div class="flow-actions"><button class="continue-button">继续南下<span>→</span></button></div>');
-                    actions.querySelector('button').addEventListener('click', function () {
-                        window.Book.writeState(state);
-                        renderRail();
-                        if (state.chapter === 5) showFinale();
-                        else if (state.eventIndex >= currentChapterEvents().length) finishChapter();
-                        else showEvent();
-                    });
-                    panel.appendChild(actions);
-                }
+                if (success) finishRelief(panel, '已行。风声稍减，但代价已刻在骨上。');
             });
             modeList.appendChild(button);
         });
+
+        // 宁死不屈：拒绝降压，直笔如故，后果自负
+        var refuse = data.pressure.refuseRelief;
+        if (refuse) {
+            var defiant = el('<button class="mode-option">'
+                + '<strong>' + refuse.label + '</strong><small>' + refuse.desc + '</small></button>');
+            defiant.addEventListener('click', function () {
+                finishRelief(panel, '你按住了笔。风声没有降，反而更紧了。');
+            });
+            modeList.appendChild(defiant);
+        }
+
         flow.appendChild(panel);
         panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // 降压／拒降之后的收尾：锁定选项并给出继续入口
+    function finishRelief(panel, message) {
+        state.reliefUsed = true;
+        panel.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+        panel.appendChild(el('<p class="record-prompt" style="color:#762f27">' + message + '</p>'));
+        var actions = el('<div class="flow-actions"><button class="continue-button">继续南下<span>→</span></button></div>');
+        actions.querySelector('button').addEventListener('click', function () {
+            window.Book.writeState(state);
+            renderRail();
+            if (state.chapter === 5) showFinale();
+            else if (state.eventIndex >= currentChapterEvents().length) finishChapter();
+            else showEvent();
+        });
+        panel.appendChild(actions);
     }
 
     // ── 事件流程：遇事 → 应对 → 后话 → 落笔 ─────────────────────────────
@@ -342,7 +344,7 @@
             } else if (isRival && !state.rivalTurned) {
                 // 诤友反水
                 aftermathLead = '那位诤友到了，神色却变了——';
-                aftermathText = rivalSage.name + '冷冷道：\"识时务者为俊杰。王府眼线遍布，你再写下去，别怪我不念旧交。\"';
+                aftermathText = rivalSage.name + '冷冷道："识时务者为俊杰。王府眼线遍布，你再写下去，别怪我不念旧交。"';
                 state.rivalTurned = true;
                 // 轴线惩罚：向名教/理/慎各 -1
                 axisPenalty = { lijiao: -1, qingli: -1, kuangshen: -1 };
@@ -395,7 +397,7 @@
         }
 
         modes.forEach(function (item) {
-            var button = el('<button class="mode-option" data-mode="' + item.mode + '">'
+            var button = el('<button class="mode-option">'
                 + '<strong>' + item.label + '</strong><small>' + item.desc + '</small></button>');
             button.addEventListener('click', function () {
                 pickGate(panel, event, choiceIndex, item.mode);
@@ -419,7 +421,7 @@
             var gate = window.Book.gateById(data.gates, gateId);
             if (!gate) return;
             var locked = window.Book.isGateLocked(state, data, gateId);
-            var button = el('<button class="gate-option' + (locked ? ' locked' : '') + '" data-gate="' + gateId + '"' + (locked ? ' disabled' : '') + '>'
+            var button = el('<button class="gate-option' + (locked ? ' locked' : '') + '"' + (locked ? ' disabled' : '') + '>'
                 + '<strong>《' + gate.name + '》</strong><small>' + gate.figures + (locked ? ' · 风声太紧，暂不可入' : '') + '</small></button>');
             if (!locked) {
                 button.addEventListener('click', function () {
@@ -445,7 +447,7 @@
         var pressureDelta = 0;
         if (event.censored) {
             pressureDelta = data.eventsData.record.pressureLabels[mode] || 0;
-            window.Book.addPressure(state, pressureDelta, 'record:' + event.id + ':' + mode, data);
+            window.Book.addPressure(state, pressureDelta, data);
         }
 
         // 锁定按钮
@@ -508,85 +510,93 @@
                 actionsBox.appendChild(button);
                 return;
             }
-            // Beats 结束后，检查 Bad End
+            // Beats 结束后，检查是否需要处置直笔
             checkBadEndTrigger();
         }
         nextBeat();
     }
 
-    function checkBadEndTrigger() {
-        var request = data.finale.requestDelete;
-        var target = findCensorTarget();
-        var hasCensoredDirect = state.records.some(function (r) {
-            var ev = window.Book.eventById(data.events, r.eventId);
-            return ev && ev.censored && r.mode === 'record';
-        });
+    // 找到一条仍可处置的敏感直笔记录（mode 为 record）
+    function findCensorTarget() {
+        return state.records.find(function (record) {
+            var event = window.Book.eventById(data.events, record.eventId);
+            return event && event.censored && record.mode === 'record';
+        }) || null;
+    }
 
-        // 压力≥4 且有敏感直书记录，且（未处置或处置后仍坚持全本）→ Bad End
-        if (state.pressure >= 4 && hasCensoredDirect) {
-            // 如果还没进入处置流程，先进入处置
-            if (!state.finale || !state.finale.deletion) {
-                if (target) {
-                    decideDeletion(); // 让玩家先处置
-                    return;
-                }
-            }
-            // 如果已经处置过，或没有可处置的目标（理论上不应发生），直接判定 Bad End
-            // 但按设计：处置后若仍选「全本呈上」，在 ending.js 中由刊行档位 4 处理
-            // 这里只处理「拒绝处置/无法处置」直接进 Bad End 的情况
-            decideSubmission(); // 正常进入提交抉择，Bad End 由 ending.js 的刊行档位 4 兜底
+    function triggerBadEnd() {
+        state.badEnd = window.Book.getBadEndVariant(state, data);
+        state.finale = state.finale || {};
+        state.finale.fate = 'badend';
+        window.Book.writeState(state);
+        window.location.href = 'ending.html';
+    }
+
+    function checkBadEndTrigger() {
+        // 压力≥4 且仍有敏感直笔：必须先处置直笔
+        if (state.pressure >= 4 && findCensorTarget()) {
+            decideDeletion();
             return;
         }
         decideSubmission();
     }
 
+    // 处置抉择：逐条处置敏感直笔；拒绝处置 → Bad End
     function decideDeletion() {
         var request = data.finale.requestDelete;
         var target = findCensorTarget();
-        if (state.pressure >= request.minPressure && target) {
-            var panel = el('<div class="record-panel">'
-                + '<p class="record-prompt">' + request.lead + '</p>'
-                + '<p class="record-prompt" style="color:#762f27">' + request.prompt + '</p>'
-                + '<div class="mode-list"></div></div>');
-            var modeList = panel.querySelector('.mode-list');
-            request.options.forEach(function (option) {
-                var button = el('<button class="mode-option" data-mode="' + option.mode + '">'
-                    + '<strong>' + option.label + '</strong><small>' + option.desc + '</small></button>');
-                button.addEventListener('click', function () {
-                    applyDeletion(target, option.mode);
-                    panel.querySelectorAll('button').forEach(function (item) { item.disabled = true; });
-                    panel.appendChild(el('<p class="record-prompt">书稿已改。你看着那处墨迹，很久。</p>'));
-                    decideSubmission();
-                });
-                modeList.appendChild(button);
-            });
-            flow.appendChild(panel);
-            panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (state.pressure < request.minPressure || !target) {
+            decideSubmission();
             return;
         }
-        decideSubmission();
-    }
 
-    function findCensorTarget() {
-        var preference = ['record', 'euphemism'];
-        for (var i = 0; i < preference.length; i += 1) {
-            var found = state.records.find(function (record) {
-                var event = window.Book.eventById(data.events, record.eventId);
-                return event && event.censored && record.mode === preference[i];
+        var panel = el('<div class="record-panel">'
+            + '<p class="record-prompt">' + request.lead + '</p>'
+            + '<p class="record-prompt" style="color:#762f27">' + request.prompt + '</p>'
+            + '<div class="mode-list"></div></div>');
+        var modeList = panel.querySelector('.mode-list');
+
+        request.options.forEach(function (option) {
+            var button = el('<button class="mode-option">'
+                + '<strong>' + option.label + '</strong><small>' + option.desc + '</small></button>');
+            button.addEventListener('click', function () {
+                applyDeletion(target, option.mode);
+                panel.querySelectorAll('button').forEach(function (item) { item.disabled = true; });
+                if (findCensorTarget()) {
+                    panel.appendChild(el('<p class="record-prompt">书稿已改。还有一处直笔待处置。</p>'));
+                    decideDeletion();
+                } else {
+                    panel.appendChild(el('<p class="record-prompt">书稿已改。你看着那处墨迹，很久。</p>'));
+                    decideSubmission();
+                }
             });
-            if (found) return found;
-        }
-        return null;
+            modeList.appendChild(button);
+        });
+
+        // 拒绝处置：直笔一字不改，必招大祸
+        var refuse = el('<button class="mode-option">'
+            + '<strong>拒绝处置，原稿呈上</strong><small>直笔一字不改。此举必招大祸。</small></button>');
+        refuse.addEventListener('click', triggerBadEnd);
+        modeList.appendChild(refuse);
+
+        flow.appendChild(panel);
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function applyDeletion(record, mode) {
         record.mode = mode;
+        var event = window.Book.eventById(data.events, record.eventId);
+        var demoteGates = (data.pressure && data.pressure.demoteGates) || [];
         if (mode === 'demoted') {
-            var event = window.Book.eventById(data.events, record.eventId);
-            var lightGates = ['rendan', 'qiyi'];
-            record.gate = lightGates.find(function (gateId) {
+            if (demoteGates.length === 0) {
+                var heavyGates = (data.pressure && data.pressure.heavyGates) || [];
+                demoteGates = data.gates.filter(function (gate) {
+                    return heavyGates.indexOf(gate.id) === -1;
+                }).map(function (gate) { return gate.id; });
+            }
+            record.gate = demoteGates.find(function (gateId) {
                 return event.suggested_gates.indexOf(gateId) !== -1;
-            }) || 'rendan';
+            }) || demoteGates[0];
         }
         if (mode === 'omit') record.gate = null;
         state.finale = state.finale || {};
@@ -603,9 +613,14 @@
             + '<div class="mode-list"></div></div>');
         var modeList = panel.querySelector('.mode-list');
         submission.options.forEach(function (option) {
-            var button = el('<button class="mode-option" data-fate="' + option.fate + '">'
+            var button = el('<button class="mode-option">'
                 + '<strong>' + option.label + '</strong><small>' + option.desc + '</small></button>');
             button.addEventListener('click', function () {
+                // 处置后仍有直笔而坚持全本 → Bad End
+                if (option.fate === 'submitted' && state.pressure >= 4 && findCensorTarget()) {
+                    triggerBadEnd();
+                    return;
+                }
                 state.finale = state.finale || {};
                 state.finale.fate = option.fate;
                 window.Book.writeState(state);

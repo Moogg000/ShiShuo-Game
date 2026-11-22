@@ -14,11 +14,7 @@
     // 局内进度（未落存档）：本轮选择累计的轴值
     var pickedAxes = { lijiao: 0, qingli: 0, kuangshen: 0 };
 
-    function el(html) {
-        var template = document.createElement('template');
-        template.innerHTML = html.trim();
-        return template.content.firstElementChild;
-    }
+    var el = window.Book.el;
 
     function renderBeat(beat) {
         var isNarration = beat.speaker === '旁白';
@@ -66,7 +62,7 @@
             button.addEventListener('click', function () {
                 var choice = question.choices[Number(button.dataset.choice)];
                 Object.keys(choice.axes || {}).forEach(function (axisId) {
-                    pickedAxes[axisId] = (pickedAxes[axisId] || 0) + choice.axes[axisId];
+                    pickedAxes[axisId] = window.Book.clampAxis((pickedAxes[axisId] || 0) + choice.axes[axisId]);
                 });
                 if (index + 1 < questions.length) {
                     showQuestion(data, index + 1);
@@ -76,12 +72,6 @@
                 }
             });
         });
-    }
-
-    function axisMarkerPercent(value) {
-        // -3..3 映射到 8%..92，与 journey/ending/PDF 保持完全一致
-        var clamped = Math.max(-3, Math.min(3, value));
-        return 50 + (clamped / 3) * 42;
     }
 
     function showResult(data) {
@@ -98,7 +88,7 @@
             var value = pickedAxes[axis.id] || 0;
             axisRows.appendChild(el('<div class="axis-row">'
                 + '<div class="axis-name">' + axis.name + '</div>'
-                + '<div class="axis-bar"><i style="left:' + axisMarkerPercent(value) + '%"></i></div>'
+                + '<div class="axis-bar"><i style="left:' + window.Book.axisPercent(value) + '%"></i></div>'
                 + '<div class="axis-labels"><span>' + axis.left.label + '</span><span>' + axis.right.label + '</span></div>'
                 + '<div class="axis-desc"><span>' + axis.left.desc + '</span><span>' + axis.right.desc + '</span></div>'
                 + '</div>'));
@@ -119,15 +109,17 @@
             var name = (nameInput.value || '').trim() || '无名客';
             var state = window.Book.freshState();
             state.name = name;
-            state.axes = pickedAxes;
+            state.axes = {
+                lijiao: window.Book.clampAxis(pickedAxes.lijiao),
+                qingli: window.Book.clampAxis(pickedAxes.qingli),
+                kuangshen: window.Book.clampAxis(pickedAxes.kuangshen)
+            };
             // 保存三试结束时的初始轴快照，供结局页与 PDF 对比
             state.initialAxes = {
-                lijiao: Math.max(-3, Math.min(3, pickedAxes.lijiao || 0)),
-                qingli: Math.max(-3, Math.min(3, pickedAxes.qingli || 0)),
-                kuangshen: Math.max(-3, Math.min(3, pickedAxes.kuangshen || 0))
+                lijiao: state.axes.lijiao,
+                qingli: state.axes.qingli,
+                kuangshen: state.axes.kuangshen
             };
-            state.closest = match.closest.id;
-            state.farthest = match.farthest.id;
             state.originDone = true;
             window.Book.writeState(state);
             window.location.href = 'journey.html';

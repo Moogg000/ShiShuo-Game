@@ -22,7 +22,6 @@
 | `journey.html` | 第二至五章 · 游历与复命（遇事→应对→后话→落笔、风声事件、降压抉择、终章抉择） |
 | `ending.html` | 终章 · 书成：目录、编者按、书的命运、PDF 导出 |
 | `intro.html` | 游戏介绍 |
-| `start.html` / `mountain.html` / `court.html` | 旧版研学答题（保留，数据在 `data/routes.json`） |
 
 ## 项目结构
 
@@ -33,27 +32,27 @@ ShiShuo-Game/
 ├── journey.html               # 编书人 · 游历主循环
 ├── ending.html                # 编书人 · 结局
 ├── intro.html                 # 游戏介绍
-├── config.json                # 全局配置（旧玩法风度数值、背景图）
+├── config.json                # 全局配置（首页背景图）
 ├── data/
 │   ├── axes.json              # 三条精神轴线定义
 │   ├── origin.json            # 开场问对与三试题
-│   ├── sages.json             # 名士库（坐标、小传、言行原文、loyalty）
-│   ├── gates.json             # 门类表（德行…栖逸，含 weight: heavy/light）
+│   ├── sages.json             # 名士库（坐标、小传、言行原文）
+│   ├── gates.json             # 门类表（德行…栖逸）
 │   ├── events.json            # 事件库（九件事、复命终章、落笔配置、censored 标记）
-│   ├── pressure.json          # 风声压力完整配置（阈值、重门、Bad End 变体、刊行四档、降压选项）
-│   └── routes.json            # 旧版答题数据
+│   └── pressure.json          # 风声压力完整配置（阈值、重门、Bad End 变体、刊行四档、降压选项）
 ├── css/
 │   ├── style.css              # 样式入口，按层引入下列文件
 │   ├── base.css / layout.css / components.css
 │   └── pages/
-│       ├── home.css / start.css / route.css
+│       ├── home.css           # 首页样式
 │       └── book.css           # 编书人三页样式（含风声备注、灰化门类、Bad End 卡片）
 ├── js/
-│   ├── book.js                # 共享状态与工具：存档、数据加载、压力增减、门类锁定、降压、Bad End 判定、刊行档位
+│   ├── config.js              # 配置加载器（读取 config.json）
+│   ├── main.js                # 首页逻辑（画布背景、加载屏、新玩家引导）
+│   ├── book.js                # 共享状态与工具：存档、数据加载、通用工具、压力增减、门类锁定、降压、Bad End 判定、刊行档位
 │   ├── origin.js              # 第一章逻辑（三试、轴坐标、名士匹配、存档跳转）
 │   ├── journey.js             # 游历/落笔/风声/降压/终章逻辑（核心流程）
-│   ├── ending.js              # 结局生成（四档刊行、Bad End 绝笔、知音诤友分支、PDF 水印）
-│   └── main.js / start.js / route.js / state.js / config.js   # 首页与旧版玩法
+│   └── ending.js              # 结局生成（四档刊行、Bad End 绝笔、知音诤友分支、PDF 水印）
 └── assets/
     ├── fonts/
     │   └── ChillJinshuSongRegular.woff   # Chill Jinshu Song 字体
@@ -92,24 +91,24 @@ python -m http.server 8000
 |------|----------|----------|----------|
 | **1-2** | 即时 | 无机制惩罚 | 右侧栏提示「风声初现/渐起」 |
 | **≥3** | 第三章末渡口、**即刻生效** | 1. 重门（德行/方正/雅量）灰化不可选<br>2. 知音隐退（后话不再现身）<br>3. 诤友反水（后话变威胁，三轴各 -1）<br>4. 右侧栏备注实时显示 | 渡口有人送话「王曰：笔下从容些」 |
-| **≥4** | 第五回复命 | 1. 进入处置抉择（削事/降门/留白）<br>2. 刊行四档判定<br>3. 若拒绝处置/处置后仍坚持全本 → **Bad End** | 长史耳语「书可呈，直笔须处置」 |
+| **≥4** | 第五回复命 | 1. 逐条处置敏感直笔（削事/降门/留白），直至无直笔<br>2. 刊行四档判定<br>3. 拒绝处置、或处置后仍坚持全本 → **Bad End** | 长史耳语「书可呈，直笔须处置」 |
 
-#### Bad End 三变体（按最终轴线主导：狂 > 情 > 名教）
+#### Bad End 三变体（按 priority 从高到低：狂 > 情 > 名教，条件为「或」）
 
-| 变体 | 触发倾向 | 标题 | 核心结局 |
+| 变体 | 触发条件（`pressure.json` 的 `when`） | 标题 | 核心结局 |
 |------|----------|------|----------|
-| **狱中绝笔** | 狂轴高（kuangshen > 0） | 《狱中草》 | 拒绝删改被下狱，狱中指血续写，饮毒酒而终 |
-| **流放岭南** | 情轴高（qingli > 0） | 《瘴海遗稿》 | 被流放岭南途中病逝，书稿随行囊漂流仅存残卷 |
-| **门客除名** | 名教/慎轴高（lijiao < 0 或 kuangshen < 0） | 《除籍》 | 府中除名，书稿查封，浪迹江湖再无笔墨 |
+| **狱中绝笔** | 狂轴 > 0 | 《狱中草》 | 拒绝删改被下狱，狱中指血续写，饮毒酒而终 |
+| **流放岭南** | 情轴 > 0 | 《瘴海遗稿》 | 被流放岭南途中病逝，书稿随行囊漂流仅存残卷 |
+| **门客除名** | 名教轴 < 0 或 狂轴 < 0 | 《除籍》 | 府中除名，书稿查封，浪迹江湖再无笔墨 |
 
-#### 刊行四档（选「全本呈上」时）
+#### 刊行四档（呈上时，按风声定档）
 
 | 风声 | 结局标题后缀 | 命运描述 |
 |------|-------------|----------|
 | 0-1 | （无） | 正常刊行，洛阳纸贵，直笔印在每个后来者眼里 |
 | 2 | · 残本 | 敏感段落被涂抹挖补，民间仅存抄本流传 |
 | 3 | · 禁书 | 刻板被毁，仅内府藏一档，百年后敦煌遗书现世 |
-| 4 | · 绝笔 | 书随人亡，无人知晓全貌（或进 Bad End） |
+| 4 | · 绝笔 | 直笔已削，刻本行世；被削去的地方，读者停步，自见其重 |
 
 #### 降压选项（全游戏仅 1 次，第三章渡口/第四章末/第五章前触发）
 
@@ -118,15 +117,18 @@ python -m http.server 8000
 | **求知音庇护** | -1 | 知音好感 -1：后续无后话、结局赠言变「昔日同调，今已陌路」 |
 | **销毁草稿自证** | -1 | 玩家指定删除 1 条已记录事件（书稿彻底消失、门类计数 -1） |
 | **献媚权贵·自省向慎** | -1 | 三轴各 -1（上限 -3），本章剩余事件永久不可入重门 |
+| **宁死不屈** | 0 | 拒绝降压：风声不降、直笔不改；终章进入处置，可「拒绝处置」触发 Bad End |
 
-### 门类权重（`data/gates.json`）
+### 重门与轻门（`data/pressure.json` 的 `heavyGates`）
 
-| 权重 | 门类 | 风声 ≥3 时 |
-|------|------|------------|
-| **heavy** | 德行、方正、雅量 | **灰化不可选**，提示「风声太紧，此门暂不可入」 |
-| **light** | 言语、任诞、栖逸 | 仍可正常选择 |
+风声 ≥3 时，`heavyGates` 中的门类灰化不可选，提示「风声太紧，此门暂不可入」：
 
-### 知音/诤友变质（`data/sages.json` 新增 `loyalty` 字段）
+| 类别 | 门类 |
+|------|------|
+| **重门**（heavyGates） | 德行、方正、雅量 |
+| **轻门** | 言语、任诞、栖逸 |
+
+### 知音/诤友变质
 
 | 状态 | 知音（最近） | 诤友（最远） |
 |------|-------------|-------------|
@@ -137,10 +139,9 @@ python -m http.server 8000
 ## 内容维护
 
 - **加一件事**：在 `data/events.json` 的 `events` 里新增条目（含三种立场选择、各自的名士后话与引文），并在对应 `chapters[].events` 里登记 id，页面自动渲染。`censored: true` 的事件会走"直书/微词/留白"三选项并计入风声。
-- **加一位名士**：在 `data/sages.json` 新增条目（三条轴取值 -3..3、小传、言行引文、loyalty: 0），他会自动参与知音/诤友匹配。
-- **调风声机制**：仅改 `data/pressure.json`——`heavyGates`、`badEndVariants`、`publicationTiers`、`reliefOptions`、`warning.minPressure` 等，**无需动 JS**。
-- 旧版答题玩法仍可用：编辑 `data/routes.json`，入口在 `start.html`。
-- 存档 key：`shishuo-book-v1`（新玩法，含 `pressureLog`/`badEnd`/`reliefUsed`/`confidantLost`/`rivalTurned`/`lockedGates` 等新字段）与 `shishuo-grace` / `shishuo-results-*`（旧玩法）。
+- **加一位名士**：在 `data/sages.json` 新增条目（三条轴取值 -3..3、小传、言行引文），他会自动参与知音/诤友匹配。
+- **调风声机制**：仅改 `data/pressure.json`——`heavyGates`、`demoteGates`、`refuseRelief`、`badEndVariants`、`publicationTiers`、`reliefOptions`、`warning.minPressure` 等，**无需动 JS**。
+- 存档 key：`shishuo-book-v1`（含 `badEnd`/`reliefUsed`/`confidantLost`/`rivalTurned`/`lockedGates` 等字段）。
 
 ## 设计说明
 

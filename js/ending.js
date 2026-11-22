@@ -1,19 +1,6 @@
 (function () {
     var body = document.getElementById('ending-body');
-
-    function el(html) {
-        var template = document.createElement('template');
-        template.innerHTML = html.trim();
-        return template.content.firstElementChild;
-    }
-
-    var MODE_MARKS = {
-        record: '直书',
-        euphemism: '微词',
-        cut: '削事存言',
-        demoted: '降门',
-        omit: '阙'
-    };
+    var el = window.Book.el;
 
     function renderEnding(data, state) {
         // 检查是否为 Bad End
@@ -24,14 +11,9 @@
 
         var recorded = state.records.filter(function (record) { return record.mode !== 'omit'; });
         var blanks = state.records.filter(function (record) { return record.mode === 'omit'; });
-        var dominant = window.Book.dominantGate(state, data) || data.gates[0];
         var match = window.Book.affinity(data.sages, state.axes);
         var closest = match.closest;
         var farthest = match.farthest;
-        var hadDirect = state.records.some(function (record) {
-            var event = window.Book.eventById(data.events, record.eventId);
-            return event && event.censored && record.mode === 'record';
-        });
 
         // ── 卷首 ──
         body.appendChild(el('<div class="scene-card">'
@@ -51,7 +33,7 @@
                 return record.mode !== 'omit' && record.gate === gate.id;
             }).map(function (record) {
                 var event = window.Book.eventById(data.events, record.eventId);
-                return event.title + '（' + MODE_MARKS[record.mode] + '）';
+                return event.title + '（' + window.Book.MODE_MARKS[record.mode] + '）';
             });
             if (items.length === 0) return;
             emptyToc = false;
@@ -69,18 +51,7 @@
         body.appendChild(toc);
 
         // ── 编者按 ──
-        var zhuanClauses = recorded.map(function (record) {
-            var event = window.Book.eventById(data.events, record.eventId);
-            var choice = event.choices[record.choiceIndex];
-            return '于《' + event.title + '》' + choice.zhuan;
-        });
-        var noteText = '门客' + state.name + '，受命采魏晋轶事。所历九事，记' + recorded.length + '，'
-            + (blanks.length > 0 ? '阙' + blanks.length + '，' : '无阙，')
-            + '其取舍曰：' + (zhuanClauses.length > 0 ? zhuanClauses.join('；') + '。' : '未着一字。')
-            + '所记之卷，以《' + dominant.name + '》为最厚——' + dominant.closing
-            + (blanks.length > 0 ? '阙处不书，阙即是书。' : '');
-        if (!hadDirect) noteText += '通卷无一字直笔——书安全地美丽着。';
-        body.appendChild(el('<div class="editor-note"><h3>编者按</h3><p>' + noteText + '</p></div>'));
+        body.appendChild(el('<div class="editor-note"><h3>编者按</h3><p>' + window.Book.buildEditorNote(state, data) + '</p></div>'));
 
         // ── 名士评 ──
         var closestLine = closest.lines[0];
@@ -119,48 +90,17 @@
         // ── 心境变迁：初始 vs 最终坐标轴 ──
         var initialAxes = state.initialAxes || { lijiao: 0, qingli: 0, kuangshen: 0 };
         var finalAxes = state.axes || { lijiao: 0, qingli: 0, kuangshen: 0 };
-        var axisEvalMap = {
-            lijiao: { pos: '你逐渐向自然靠拢，礼法不再是你心中的唯一准绳。', neg: '你越发看重名教与礼法，对人伦常理更加拘谨。' },
-            qingli: { pos: '你的情感变得更为外露，不再仅以理智克制自己。', neg: '你趋向冷静克制，情感被理性更深地掩埋。' },
-            kuangshen: { pos: '你变得更为锋芒毕露，不愿再默默忍耐。', neg: '你变得更加谨慎守默，不轻易对世事置喙。' }
-        };
-        var evalClauses = [];
-        var hasBigChange = false;
-        data.axes.forEach(function (axis) {
-            var delta = (finalAxes[axis.id] || 0) - (initialAxes[axis.id] || 0);
-            if (delta > 0) {
-                evalClauses.push(axisEvalMap[axis.id].pos);
-                if (delta >= 2) hasBigChange = true;
-            } else if (delta < 0) {
-                evalClauses.push(axisEvalMap[axis.id].neg);
-                if (-delta >= 2) hasBigChange = true;
-            }
-        });
-        var evalText = '';
-        if (evalClauses.length > 0) {
-            evalText = '编书期间，你的性格发生了变化：' + evalClauses.join(' ');
-            if (hasBigChange) {
-                evalText += ' 这位门客在编书途中心境多变，不太专一。';
-            }
-        }
-
-        // 坐标轴百分比映射（-3..3 → 8%..92%，与 origin.html 一致）
-        function axisPct(value) {
-            return 50 + (value / 3) * 42;
-        }
-        function renderAxisRow(axisId, axisName, leftLabel, rightLabel, initialVal, finalVal) {
-            return '<div class="axis-row">'
-                + '<div class="axis-name">' + axisName + '</div>'
-                + '<div class="axis-bar"><i style="left:' + axisPct(initialVal) + '%"></i></div>'
-                + '<div class="axis-labels"><span>' + leftLabel + '</span><span>' + rightLabel + '</span></div>'
-                + '<div class="axis-desc"><span>初始 ' + (initialVal >= 0 ? '+' : '') + initialVal + '</span><span>最终 ' + (finalVal >= 0 ? '+' : '') + finalVal + '</span></div>'
-                + '</div>';
-        }
+        var evalText = window.Book.evaluateAxes(initialAxes, finalAxes);
         var axisRowsHtml = '';
         data.axes.forEach(function (axis) {
             var initVal = initialAxes[axis.id] || 0;
             var finVal = finalAxes[axis.id] || 0;
-            axisRowsHtml += renderAxisRow(axis.id, axis.name, axis.left.label, axis.right.label, initVal, finVal);
+            axisRowsHtml += '<div class="axis-row">'
+                + '<div class="axis-name">' + axis.name + '</div>'
+                + '<div class="axis-bar"><i style="left:' + window.Book.axisPercent(initVal) + '%"></i></div>'
+                + '<div class="axis-labels"><span>' + axis.left.label + '</span><span>' + axis.right.label + '</span></div>'
+                + '<div class="axis-desc"><span>初始 ' + (initVal >= 0 ? '+' : '') + initVal + '</span><span>最终 ' + (finVal >= 0 ? '+' : '') + finVal + '</span></div>'
+                + '</div>';
         });
 
         var evolutionCard = el('<div class="scene-card evolution-card" style="margin-top:1.6rem">'
@@ -171,7 +111,7 @@
         body.appendChild(evolutionCard);
 
         // ── 书的命运（刊行四档）──
-        var fate = renderFate(data, state, hadDirect);
+        var fate = renderFate(data, state);
         body.appendChild(el('<div class="fate-card">'
             + '<span class="overline">书的命运</span>'
             + '<h3>' + fate.title + '</h3>'
@@ -227,7 +167,7 @@
         body.appendChild(actions);
     }
 
-    function renderFate(data, state, hadDirect) {
+    function renderFate(data, state) {
         var submitted = state.finale && state.finale.fate === 'submitted';
         var deleted = state.finale && state.finale.deletion;
 
@@ -242,22 +182,8 @@
 
         // 刊行四档：根据压力值决定
         var tier = window.Book.getPublicationTier(state, data);
-        var pressure = state.pressure || 0;
-
-        if (deleted) {
-            return {
-                title: '有阙之书' + tier.titleSuffix,
-                text: tier.text
-            };
-        }
-        if (!hadDirect) {
-            return {
-                title: '全本行世' + tier.titleSuffix,
-                text: tier.text
-            };
-        }
         return {
-            title: '全本行世' + tier.titleSuffix,
+            title: (deleted ? '有阙呈上' : '全本行世') + tier.titleSuffix,
             text: tier.text
         };
     }
@@ -307,21 +233,15 @@ async function exportBookAsPDF() {
         var recorded = state.records.filter(function (r) { return r.mode !== 'omit'; });
         var blanks = state.records.filter(function (r) { return r.mode === 'omit'; });
 
-        // 按 events.json 的 chapters 顺序构建章节数据（洛阳、山阳、会稽三章）
+        // 按 events.json 的 chapters 顺序构建章节数据
         var chaptersData = [];
-        var chapterIds = [2, 3, 4];
 
-        for (var i = 0; i < chapterIds.length; i++) {
-            var chapterId = chapterIds[i];
-            var chapterInfo = data.chapters.find(function (ch) { return ch.id === chapterId; });
-            if (!chapterInfo) continue;
-
+        data.chapters.forEach(function (chapterInfo) {
             var chapterEvents = [];
 
-            for (var j = 0; j < recorded.length; j++) {
-                var record = recorded[j];
+            recorded.forEach(function (record) {
                 var event = window.Book.eventById(data.events, record.eventId);
-                if (event && event.chapter === chapterId) {
+                if (event && event.chapter === chapterInfo.id) {
                     var choice = event.choices[record.choiceIndex];
                     chapterEvents.push({
                         title: event.title,
@@ -329,14 +249,14 @@ async function exportBookAsPDF() {
                         ancientText: event.source,
                         modernText: event.translation,
                         choiceText: choice ? choice.text : '无记录',
-                        axes: choice ? choice.axes : {lijiao: 0, qingli: 0, kuangshen: 0},
+                        axes: choice ? choice.axes : { lijiao: 0, qingli: 0, kuangshen: 0 },
                         mode: record.mode,
                         gate: record.gate,
                         zhuan: choice ? choice.zhuan : '',
                         censored: !!event.censored
                     });
                 }
-            }
+            });
 
             if (chapterEvents.length > 0) {
                 chaptersData.push({
@@ -345,20 +265,7 @@ async function exportBookAsPDF() {
                     events: chapterEvents
                 });
             }
-        }
-
-        // 模式标记映射
-        var modeMarks = {
-            record: '直书',
-            euphemism: '微词',
-            cut: '削事存言',
-            demoted: '降门',
-            omit: '阙'
-        };
-
-        // 门别名称映射
-        var gateNames = {};
-        data.gates.forEach(function (g) { gateNames[g.id] = g.name; });
+        });
 
         // 生成打印 HTML
         var printHTML = generatePrintHTML({
@@ -366,8 +273,6 @@ async function exportBookAsPDF() {
             recorded: recorded,
             blanks: blanks,
             chaptersData: chaptersData,
-            modeMarks: modeMarks,
-            gateNames: gateNames,
             state: state,
             data: data
         });
@@ -385,8 +290,6 @@ function generatePrintHTML(params) {
     var recorded = params.recorded;
     var blanks = params.blanks;
     var chaptersData = params.chaptersData;
-    var modeMarks = params.modeMarks;
-    var gateNames = params.gateNames;
     var state = params.state;
     var data = params.data;
 
@@ -396,45 +299,17 @@ function generatePrintHTML(params) {
 
     var initialAxesPdf = state.initialAxes || { lijiao: 0, qingli: 0, kuangshen: 0 };
     var finalAxesPdf = state.axes || { lijiao: 0, qingli: 0, kuangshen: 0 };
-    var axisEvalMapPdf = {
-        lijiao: { pos: '你逐渐向自然靠拢，礼法不再是你心中的唯一准绳。', neg: '你越发看重名教与礼法，对人伦常理更加拘谨。' },
-        qingli: { pos: '你的情感变得更为外露，不再仅以理智克制自己。', neg: '你趋向冷静克制，情感被理性更深地掩埋。' },
-        kuangshen: { pos: '你变得更为锋芒毕露，不愿再默默忍耐。', neg: '你变得更加谨慎守默，不轻易对世事置喙。' }
-    };
-    var evalClausesPdf = [];
-    data.axes.forEach(function (axis) {
-        var delta = (finalAxesPdf[axis.id] || 0) - (initialAxesPdf[axis.id] || 0);
-        if (delta > 0) {
-            evalClausesPdf.push(axisEvalMapPdf[axis.id].pos);
-        } else if (delta < 0) {
-            evalClausesPdf.push(axisEvalMapPdf[axis.id].neg);
-        }
-    });
-    var evalTextPdf = '';
-    if (evalClausesPdf.length > 0) {
-        evalTextPdf = '编书期间，你的性格发生了变化：' + evalClausesPdf.join(' ');
-        var hasBigChangePdf = data.axes.some(function (axis) {
-            var delta = Math.abs((finalAxesPdf[axis.id] || 0) - (initialAxesPdf[axis.id] || 0));
-            return delta >= 2;
-        });
-        if (hasBigChangePdf) {
-            evalTextPdf += ' 这位门客在编书途中心境多变，不太专一。';
-        }
-    }
+    var evalTextPdf = window.Book.evaluateAxes(initialAxesPdf, finalAxesPdf);
 
-    // PDF 内坐标轴百分比映射（-3..3 → 8%..92%，与网页端一致）
-    function pdfAxisPct(value) {
-        return 50 + (value / 3) * 42;
-    }
+    // 心境变迁页：初始与最终轴的图形化 HTML
     function pdfRenderAxisRow(axisId, axisName, leftLabel, rightLabel, val) {
-        var pct = pdfAxisPct(val);
+        var pct = window.Book.axisPercent(val);
         return '<div class="pdf-axis-row">'
             + '<div class="pdf-axis-name">' + axisName + '</div>'
             + '<div class="pdf-axis-bar"><i style="left:' + pct + '%"></i></div>'
             + '<div class="pdf-axis-labels"><span>' + leftLabel + '</span><span>' + rightLabel + '</span></div>'
             + '</div>';
     }
-    // 心境变迁页：初始与最终轴的图形化 HTML
     var pdfInitialAxisHtml = '';
     var pdfFinalAxisHtml = '';
     data.axes.forEach(function (axis) {
@@ -455,36 +330,14 @@ function generatePrintHTML(params) {
     var modeCounts = {};
     recorded.forEach(function (r) { modeCounts[r.mode] = (modeCounts[r.mode] || 0) + 1; });
 
-    // 统计各门别数量
-    var gateCounts = {};
-    recorded.forEach(function (r) { if (r.gate) gateCounts[r.gate] = (gateCounts[r.gate] || 0) + 1; });
+    // 门别统计与主要门别
+    var gateCounts = window.Book.gateTally(state);
+    var dominant = window.Book.dominantGate(state, data);
+    var dominantGateId = dominant ? dominant.id : null;
+    var dominantGateName = dominant ? dominant.name : '无';
 
-    // 找出主要门别
-    var dominantGateId = Object.keys(gateCounts).reduce(function (a, b) {
-        return gateCounts[a] > gateCounts[b] ? a : b;
-    }, null);
-    var dominantGateName = dominantGateId ? gateNames[dominantGateId] : '无';
-    var dominantGateInfo = dominantGateId ? data.gates.find(function (g) { return g.id === dominantGateId; }) : null;
-
-    // 编者按文本
-    var zhuanClauses = recorded.map(function (record) {
-        var event = window.Book.eventById(data.events, record.eventId);
-        var choice = event.choices[record.choiceIndex];
-        return '于《' + event.title + '》' + choice.zhuan;
-    });
-    var noteText = '门客' + state.name + '，受命采魏晋轶事。所历九事，记' + totalRecorded + '，'
-        + (totalBlanks > 0 ? '阙' + totalBlanks + '，' : '无阙，')
-        + '其取舍曰：' + (zhuanClauses.length > 0 ? zhuanClauses.join('；') + '。' : '未着一字。')
-        + '所记之卷，以《' + dominantGateName + '》为最厚——'
-        + (dominantGateInfo ? dominantGateInfo.closing : '')
-        + (totalBlanks > 0 ? '阙处不书，阙即是书。' : '');
-
-    // 检查是否有直笔 censored 事件
-    var hadDirect = recorded.some(function (record) {
-        var event = window.Book.eventById(data.events, record.eventId);
-        return event && event.censored && record.mode === 'record';
-    });
-    if (!hadDirect) noteText += '通卷无一字直笔——书安全地美丽着。';
+    // 编者按文本（与网页结局页共用）
+    var noteText = window.Book.buildEditorNote(state, data);
 
     // 构建章节 HTML
     var chaptersHTML = chaptersData.map(function (chapter) {
@@ -496,9 +349,9 @@ function generatePrintHTML(params) {
             <h3>${chapter.title}</h3>
             <p class="chapter-intro">${chapter.intro}</p>
             ${events.map(function (event, idx) {
-                var axes = event.axes || {lijiao: 0, qingli: 0, kuangshen: 0};
+                var axes = event.axes || { lijiao: 0, qingli: 0, kuangshen: 0 };
                 var mode = event.mode || 'record';
-                var gateName = event.gate ? gateNames[event.gate] : '未分门';
+                var gateName = event.gate ? (data.gates.find(function (g) { return g.id === event.gate; }) || {}).name : '未分门';
                 var censoredMark = event.censored ? ' <span class="censored-mark">【烫】</span>' : '';
 
                 return `
@@ -514,7 +367,7 @@ function generatePrintHTML(params) {
 
                     <h5>3. 玩家选择与立场</h5>
                     <div class="choice">
-                        <p><strong>记录模式：</strong>${modeMarks[mode] || mode} ${gateName ? '· 入《' + gateName + '》' : ''}</p>
+                        <p><strong>记录模式：</strong>${window.Book.MODE_MARKS[mode] || mode} ${gateName ? '· 入《' + gateName + '》' : ''}</p>
                         <p>${event.choiceText}</p>
                     </div>
                     <div class="pdf-axis-group" style="margin:0.8em 0;">
@@ -548,8 +401,19 @@ function generatePrintHTML(params) {
 
     // 模式统计字符串
     var modeStats = Object.entries(modeCounts).map(function (entry) {
-        return modeMarks[entry[0]] + ' ' + entry[1] + '则';
+        return (window.Book.MODE_MARKS[entry[0]] || entry[0]) + ' ' + entry[1] + '则';
     }).join('、') || '无';
+
+    // Bad End 局：PDF 增加结局页
+    var badEndHtml = '';
+    if (state.badEnd) {
+        badEndHtml = `
+        <div class="chapter editor-note-page">
+            <h2>风声尽头 · ${state.badEnd.title || '绝笔'}</h2>
+            <p>${state.badEnd.lead || ''}</p>
+            <p>${state.badEnd.text || ''}</p>
+        </div>`;
+    }
 
     return `
     <!DOCTYPE html>
@@ -605,9 +469,7 @@ function generatePrintHTML(params) {
             .modern-text { font-size: 11pt; margin: 0.8em 0; color: #3a3a3a; line-height: 1.7; }
             .choice { background: #fafafa; border-left: 3px solid #555; padding: 0.8em 1em; margin: 0.8em 0; font-size: 11pt; page-break-inside: avoid; }
             .choice p { margin: 0.3em 0; text-indent: 0; }
-            .axis-indicator { font-size: 10pt; color: #666; margin-top: 0.5em !important; }
             .zhuan { font-size: 10.5pt; color: #444; margin: 0.5em 0; padding-left: 1em; border-left: 2px solid #ddd; font-style: italic; text-indent: 0; }
-            .aftermath { font-size: 10pt; color: #555; margin: 0.5em 0; text-indent: 0; }
             .divider { width: 100%; height: 1px; background: #e0e0e0; margin: 2.5em 0; }
             .censored-mark { color: #c00; font-size: 0.85em; font-weight: bold; }
             .toc-count { color: #888; font-weight: 400; font-size: 0.9em; }
@@ -625,9 +487,6 @@ function generatePrintHTML(params) {
             .pdf-axis-labels { display: flex; justify-content: space-between; color: #555555; font-size: 8pt; letter-spacing: 0.05em; margin-top: 0.12rem; }
             .pdf-axis-label { margin-top:0.6em; font-size:0.9em; color:#555; }
             .pdf-axis-group { margin: 0.5em 0 1.5em 0; }
-            .badend-page { background: #1a0a0a; color: #e8d5b7; padding: 2rem; border: 2px solid #762f27; }
-            .badend-page h2 { color: #c00; border-color: #762f27; }
-            .badend-page p { color: #e8d5b7; }
         </style>
     </head>
     <body>
@@ -639,6 +498,9 @@ function generatePrintHTML(params) {
             ${tocHTML}
         </div>
 
+        <!-- ==== Bad End 结局页 ==== -->
+        ${badEndHtml}
+
         <!-- ==== 第二页：编者信息 + 编者按 ==== -->
         <div class="chapter editor-note-page">
             <h2>编者信息</h2>
@@ -647,7 +509,7 @@ function generatePrintHTML(params) {
                 <p class="stat-item"><strong>编纂身份：</strong>南朝刘义庆门客</p>
                 <p class="stat-item"><strong>成书时间：</strong>${today}</p>
                 <p class="stat-item"><strong>书籍内容：</strong>九件魏晋轶事，记${totalRecorded}事${totalBlanks > 0 ? '，阙' + totalBlanks + '处' : '，无阙'}。</p>
-                <p class="stat-item"><strong>主要门别：</strong>${dominantGateName}（${gateCounts[dominantGateId] || 0}则）</p>
+                <p class="stat-item"><strong>主要门别：</strong>${dominantGateName}（${dominantGateId ? (gateCounts[dominantGateId] || 0) : 0}则）</p>
                 <p class="stat-item"><strong>记录模式：</strong>${modeStats}</p>
                 <p class="stat-item"><strong>编写背景：</strong>受命编撰魏晋轶事集，游历洛阳—山阳—会稽，依三条轴线（名教↔自然、情↔理、狂↔慎）取舍，记或不记，风声贯穿全程，决定书成之日命运。</p>
             </div>
@@ -679,21 +541,4 @@ function generatePrintHTML(params) {
         </div>
     </body>
     </html>`;
-}
-
-// 辅助：格式化轴向显示
-function formatAxis(val) {
-    if (val > 0) return '右(' + val + ')';
-    if (val < 0) return '左(' + Math.abs(val) + ')';
-    return '中(0)';
-}
-
-// 辅助函数：根据章节ID获取标题（保留兼容）
-function getChapterTitle(chapterId) {
-    var titles = {
-        2: '第二章 · 洛阳',
-        3: '第三章 · 山阳',
-        4: '第四章 · 会稽'
-    };
-    return titles[chapterId] || '未知章节';
 }
