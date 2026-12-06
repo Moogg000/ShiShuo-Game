@@ -91,9 +91,7 @@
 .axis-list { display: grid; gap: 0.9rem; }
 .axes-box .axis-row { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.72rem; color: #5d5244; }
 .axes-box .axis-row .axis-name { color: #3a3129; font-size: 0.78rem; font-weight: 500; letter-spacing: 0.06em; margin-bottom: 0.15rem; }
-.axes-box .axis-bar { position: relative; height: 0.55rem; background: linear-gradient(90deg, rgba(123, 63, 38, 0.55), rgba(248, 240, 219, 0.9) 48%, rgba(123, 63, 38, 0.55)); border-radius: 0.25rem; }
-.axes-box .axis-bar i { position: absolute; top: 50%; left: 50%; width: 1.05rem; height: 1.05rem; border: 2px solid #762f27; border-radius: 50%; background: #f7f0df; box-shadow: 0 0 0 3px rgba(247, 240, 223, 0.8); transform: translate(-50%, -50%); transition: left 0.6s ease; }
-.axes-box .axis-labels { color: #762f27; font-size: 0.62rem; margin-top: 0.2rem; }
+.axes-box .axis-labels { margin-top: 0.2rem; font-size: 0.62rem; }
 
 /* ── 结局页：心境变迁卡片 ─────────────────────────── */
 .evolution-card { padding-top: 1.6rem; border-top: 1px solid rgba(65, 52, 38, 0.2); }
@@ -136,9 +134,7 @@
 
 /* 流程容器与继续按钮 */
 .flow-actions { margin-top: 1.8rem; }
-.flow-actions .continue-button { width: auto; margin: 0; padding: 0.75rem 1.4rem; border: 1px solid #762f27; color: #762f27; background: transparent; font-family: inherit; font-size: 0.88rem; letter-spacing: 0.1em; cursor: pointer; }
-.flow-actions .continue-button:hover { color: #f9f2df; background: #762f27; }
-.flow-actions .continue-button span { margin-left: 0.5rem; }
+.flow-actions .continue-button { margin: 0; padding: 0.75rem 1.4rem; font-size: 0.88rem; letter-spacing: 0.1em; }
 
 @media (max-width: 950px) {
     .journey-layout { grid-template-columns: 1fr; gap: 1.6rem; padding-top: 1.8rem; }

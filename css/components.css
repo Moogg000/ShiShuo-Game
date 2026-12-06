@@ -24,7 +24,7 @@
 .choice:disabled { cursor: not-allowed; }
 
 /* 继续按钮 */
-.continue-button { width: auto; margin: 1rem 0 0; padding: 0.7rem 1rem; border: 1px solid #762f27; border-radius: 0; color: #762f27; background: transparent; font-family: inherit; font-size: 0.85rem; letter-spacing: 0.08em; }
+.continue-button { width: auto; margin: 1rem 0 0; padding: 0.7rem 1rem; border: 1px solid #762f27; border-radius: 0; color: #762f27; background: transparent; font-family: inherit; font-size: 0.85rem; letter-spacing: 0.08em; cursor: pointer; }
 .continue-button:hover { color: #f9f2df; background: #762f27; }
 .continue-button span { margin-left: 0.5rem; }
 

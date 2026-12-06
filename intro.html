@@ -18,23 +18,81 @@
         a { color: #762f27; }
         .intro-lead { color: #796958; font-size: 1.1rem; }
         li { margin: 0.4rem 0; }
+        ul, ol { padding-left: 1.4rem; }
+        .rule-list > li { margin: 0.55rem 0; }
+        .note { margin-top: 2.4rem; padding: 1.1rem 1.3rem; border-left: 2px solid #762f27; background: rgba(118, 47, 39, 0.06); font-size: 0.92rem; color: #5c5042; }
+        .note strong { color: #762f27; }
+        .note ul { margin: 0.5rem 0 0; }
+        .actions { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 2rem; }
+        .actions a { display: inline-block; padding: 0.7rem 1.3rem; border: 1px solid #762f27; color: #762f27; background: transparent; font: 500 0.95rem 'Chill Jinshu Song'; letter-spacing: 0.08em; text-decoration: none; cursor: pointer; }
+        .actions a:hover { color: #f9f2df; background: #762f27; }
+        .actions .primary { color: #f9f2df; background: #762f27; }
+        .actions .primary:hover { background: #5f2e1e; }
+        code { padding: 0.1rem 0.35rem; background: rgba(118, 47, 39, 0.08); font-family: inherit; font-size: 0.9em; }
     </style>
 </head>
 <body>
     <p>世说·编书人</p>
     <h1>你写下的，<br>就是你读到的</h1>
-    <p class="intro-lead">这不是答题游戏。你是南朝宋临川王刘义庆的门客，受命编撰一部魏晋轶事集——后来的《世说新语》。游历、遇事、落笔，你的书稿由你的取舍而成。</p>
-    <h2>你将经历什么？</h2>
-    <ul>
-        <li><strong>受命</strong>：临川王以数事试你，测出你的精神底色（名教与自然、情与理、狂与慎），并为你匹配知音与诤友名士。</li>
-        <li><strong>游历</strong>：沿建康—洛阳—山阳—会稽的路线走访故地。每一站，你会亲闻一件《世说》轶事，并做出<strong>没有对错、只有立场</strong>的应对——三种选项是三种真实存在的解读。</li>
-        <li><strong>后话</strong>：与你同调或道殊的名士会对你的立场作出回应，引的是《世说新语》《晋书》等原典原文。</li>
-        <li><strong>落笔</strong>：此事记或不记、记入哪一门（德行、言语、方正、雅量、任诞、栖逸）——由你。你的编选倾向塑造你自己的书。</li>
+    <p class="intro-lead">这不是答题游戏。你是南朝宋临川王刘义庆的门客，受命编撰一部魏晋轶事集——后来的《世说新语》。你将游历建康、洛阳、山阳、会稽，亲闻九件轶事；对每一件事，做出<strong>没有对错、只有立场</strong>的应对，再决定记还是不记。你的书稿由你的取舍而成，而“风声”——政治压力——贯穿全程：有些事，记下是要招祸的。</p>
+
+    <h2>玩法循环</h2>
+    <p>每一件事经历四个阶段：</p>
+    <ol class="rule-list">
+        <li><strong>遇事</strong>：读一则魏晋轶事，附行状原文与今译。</li>
+        <li><strong>应对</strong>：三选一。三种选项是三种真实存在的解读立场，没有标准答案。</li>
+        <li><strong>后话</strong>：与你同调的<strong>知音</strong>、或与你道殊的<strong>诤友</strong>，会引《世说新语》《晋书》等原典原文回应你的立场。</li>
+        <li><strong>落笔</strong>：记入六门之一——德行、言语、方正、雅量、任诞、栖逸——或者不记（留白）。</li>
+    </ol>
+
+    <h2>精神坐标</h2>
+    <p>开场的<strong>六试</strong>会测出你在三条轴线上的底色：<strong>名教↔自然、情↔理、狂↔慎</strong>。系统据此为你匹配一位知音与一位诤友。游历中你的每次选择都会移动坐标，知音与诤友也会随之改变。</p>
+
+    <h2>风声（核心压力）</h2>
+    <p>部分事件是“敏感”的。落笔时你有三种写法：</p>
+    <ul class="rule-list">
+        <li><strong>直书其事</strong>：一字不改，风声 <strong>+2</strong>。</li>
+        <li><strong>微词书之</strong>：记其言而略其事，风声 <strong>+1</strong>。</li>
+        <li><strong>留白不记</strong>：只留一页空纸，风声 <strong>+0</strong>。</li>
     </ul>
-    <h2>风声</h2>
-    <p>有些事，记下是要招祸的——那是一个因编书避祸自晦的年代。直笔越多，风声越紧；书成之日，你将面对处置与呈递的抉择。结局不止一维：你编成了什么样的书，以及，这本书敢是什么样。</p>
+    <p>风声越高，代价越大：</p>
+    <ul class="rule-list">
+        <li><strong>风声 ≥ 3</strong>：重门（德行、方正、雅量）锁定不可选；知音隐退；诤友反水，化为密告者并压低你的三条坐标。</li>
+        <li><strong>风声 ≥ 4</strong>：书成之日须先逐条处置直笔；拒绝处置将触发 <strong>Bad End</strong>（入狱、流放、除名籍，由你的坐标决定）。</li>
+        <li>风声还决定<strong>刊行档位</strong>：0–1 正常、2 残本、3 禁书、4 绝笔。</li>
+    </ul>
+
+    <h2>降压（全游戏仅一次）</h2>
+    <p>第二章末起，每逢风声 ≥ 3 的章节末，你有一次机会平息风声（<strong>风声 −1</strong>），但必有永久代价：</p>
+    <ul class="rule-list">
+        <li><strong>求知音庇护</strong>：知音自此隐退，不再现身。</li>
+        <li><strong>销毁草稿自证</strong>：永久删除一条你指定的已记录事件。</li>
+        <li><strong>献媚权贵·自省向慎</strong>：三条轴线各 −1，且本章剩余事件永久不可入重门。</li>
+        <li><strong>宁死不屈</strong>：风声不降——但这次机会同样会被用掉。</li>
+    </ul>
+
+    <h2>结局</h2>
+    <p>结局是两个维度：</p>
+    <ul class="rule-list">
+        <li><strong>你编成了什么样的书</strong>：目录、各门厚薄、编者按文言小传、知音诤友的赠言或按语，以及你的心路变迁。</li>
+        <li><strong>这本书的命运</strong>：全本呈上（按风声定四档）、有阙呈上、藏之名山，或 Bad End 绝笔。</li>
+    </ul>
+
     <h2>设计原则</h2>
-    <p>不设战力、排行榜与抽卡；不设标准答案。游戏机制（精神坐标、门类归卷、风声压力）全部取自《世说新语》自身结构：以三十六门类为骨架，以刘义庆招门客著书的史实为叙事框架。内容先于模式——每一则引文均注明出处。</p>
-    <p><a href="origin.html">受命编书</a>　·　<a href="index.html">返回主页</a>　·　<a href="https://github.com/Moogg000/ShiShuo-Game/" target="_blank" rel="noopener noreferrer">代码仓库</a></p>
+    <p>不设战力、排行榜与抽卡；不设标准答案。机制取自《世说新语》自身结构：以六门为骨架，以刘义庆招门客著书避祸的史实为叙事框架。每一则引文均注明出处。</p>
+
+    <div class="note">
+        <strong>开始之前</strong>
+        <ul>
+            <li>数据经 <code>fetch</code> 加载，请通过本地服务器打开（如 <code>node .preview-server.js</code> 或 <code>python -m http.server</code>），不要直接双击 HTML 文件。</li>
+            <li>进度自动保存在本机浏览器（<code>localStorage</code>），可随时续玩。</li>
+            <li>结局页可将你编成的书导出为 PDF。</li>
+        </ul>
+    </div>
+
+    <div class="actions">
+        <a href="index.html">返回首页</a>
+        <a class="primary" href="origin.html">直接受命编书</a>
+    </div>
 </body>
 </html>

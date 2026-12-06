@@ -9,15 +9,16 @@
             return;
         }
 
-        var recorded = state.records.filter(function (record) { return record.mode !== 'omit'; });
-        var blanks = state.records.filter(function (record) { return record.mode === 'omit'; });
+        var parts = window.Book.partitionRecords(state);
+        var recorded = parts.recorded;
+        var blanks = parts.blanks;
         var match = window.Book.affinity(data.sages, state.axes);
         var closest = match.closest;
         var farthest = match.farthest;
 
         // ── 卷首 ──
         body.appendChild(el('<div class="scene-card">'
-            + '<span class="place">临川王刘义庆 命编 · 门客' + state.name + ' 撰</span>'
+            + '<span class="place">临川王刘义庆 命编 · 门客' + window.Book.escapeHTML(state.name) + ' 撰</span>'
             + '<h2>书成</h2>'
             + '<p class="scene-text">建康的雪落下时，书稿誊清了。你把最后一卷合上，忽然想起出发那天书房里的烛火。'
             + '全书历九事，记' + recorded.length + '事，' + (blanks.length > 0 ? '阙' + blanks.length + '处。' : '无阙。') + '</p>'
@@ -54,8 +55,8 @@
         body.appendChild(el('<div class="editor-note"><h3>编者按</h3><p>' + window.Book.buildEditorNote(state, data) + '</p></div>'));
 
         // ── 名士评 ──
-        var closestLine = closest.lines[0];
-        var farthestLine = farthest.lines[farthest.lines.length - 1];
+        var closestLine = (closest.lines && closest.lines[0]) || { text: '', trans: '', source: '' };
+        var farthestLine = (farthest.lines && farthest.lines[farthest.lines.length - 1]) || { text: '', trans: '', source: '' };
         var comments = el('<div class="affinity-cards" style="margin-top:1.8rem"></div>');
 
         // 知音赠言：若知音已隐退
@@ -95,12 +96,12 @@
         data.axes.forEach(function (axis) {
             var initVal = initialAxes[axis.id] || 0;
             var finVal = finalAxes[axis.id] || 0;
-            axisRowsHtml += '<div class="axis-row">'
-                + '<div class="axis-name">' + axis.name + '</div>'
-                + '<div class="axis-bar"><i style="left:' + window.Book.axisPercent(initVal) + '%"></i></div>'
-                + '<div class="axis-labels"><span>' + axis.left.label + '</span><span>' + axis.right.label + '</span></div>'
-                + '<div class="axis-desc"><span>初始 ' + (initVal >= 0 ? '+' : '') + initVal + '</span><span>最终 ' + (finVal >= 0 ? '+' : '') + finVal + '</span></div>'
-                + '</div>';
+            axisRowsHtml += window.Book.axisRow(axis, initVal, {
+                desc: {
+                    left: '初始 ' + (initVal >= 0 ? '+' : '') + initVal,
+                    right: '最终 ' + (finVal >= 0 ? '+' : '') + finVal
+                }
+            });
         });
 
         var evolutionCard = el('<div class="scene-card evolution-card" style="margin-top:1.6rem">'
@@ -144,8 +145,9 @@
             + '</div>'));
 
         // 显示最终书稿概览
-        var recorded = state.records.filter(function (r) { return r.mode !== 'omit'; });
-        var blanks = state.records.filter(function (r) { return r.mode === 'omit'; });
+        var parts = window.Book.partitionRecords(state);
+        var recorded = parts.recorded;
+        var blanks = parts.blanks;
         body.appendChild(el('<div class="scene-card" style="margin-top:1.6rem">'
             + '<span class="place">遗稿概览</span>'
             + '<h2>未完之书</h2>'
@@ -207,18 +209,14 @@
 
 // ── 导出书籍为PDF ──
 async function exportBookAsPDF() {
+    // 在用户手势内打开窗口，降低被弹窗拦截的概率
+    var printWindow = window.open("", "_blank");
+    if (!printWindow) {
+        alert("请允许浏览器弹窗后再导出 PDF。");
+        return;
+    }
+
     setTimeout(async function () {
-        var printWindow = window.open("", "_blank");
-
-        // 从 DOM 提取玩家名字
-        var sceneCard = document.querySelector('.scene-card');
-        var playerName = '门客';
-        if (sceneCard) {
-            var placeText = sceneCard.querySelector('.place') ? sceneCard.querySelector('.place').textContent : '';
-            var match = placeText.match(/门客(.+?)撰/);
-            if (match) playerName = match[1].trim();
-        }
-
         // 加载真实数据
         var state = window.Book.readState();
         var data = await window.Book.loadData();
@@ -229,9 +227,12 @@ async function exportBookAsPDF() {
             return;
         }
 
+        var playerName = state.name || '门客';
+
         // 筛选记录：recorded（非 omit），blanks（omit）
-        var recorded = state.records.filter(function (r) { return r.mode !== 'omit'; });
-        var blanks = state.records.filter(function (r) { return r.mode === 'omit'; });
+        var parts = window.Book.partitionRecords(state);
+        var recorded = parts.recorded;
+        var blanks = parts.blanks;
 
         // 按 events.json 的 chapters 顺序构建章节数据
         var chaptersData = [];
@@ -242,7 +243,7 @@ async function exportBookAsPDF() {
             recorded.forEach(function (record) {
                 var event = window.Book.eventById(data.events, record.eventId);
                 if (event && event.chapter === chapterInfo.id) {
-                    var choice = event.choices[record.choiceIndex];
+                    var choice = event.choices ? event.choices[record.choiceIndex] : null;
                     chapterEvents.push({
                         title: event.title,
                         place: event.place,
@@ -280,18 +281,24 @@ async function exportBookAsPDF() {
         printWindow.document.write(printHTML);
         printWindow.document.close();
         printWindow.focus();
-        printWindow.print();
+        if (printWindow.document.fonts && printWindow.document.fonts.load) {
+            printWindow.document.fonts.load('12pt "ChillSerif"').then(function () { printWindow.print(); }, function () { printWindow.print(); });
+        } else {
+            printWindow.print();
+        }
     }, 300);
 }
 
 // 生成打印用 HTML 的核心函数
 function generatePrintHTML(params) {
-    var playerName = params.playerName;
+    var playerName = window.Book.escapeHTML(params.playerName);
     var recorded = params.recorded;
     var blanks = params.blanks;
     var chaptersData = params.chaptersData;
     var state = params.state;
     var data = params.data;
+    // 打印窗口基于 about:blank，字体需用绝对路径才能加载
+    var fontUrl = new URL('assets/fonts/ChillJinshuSongRegular.woff', window.location.href).href;
 
     var today = new Date().toLocaleDateString("zh-CN");
     var totalRecorded = recorded.length;
@@ -424,7 +431,7 @@ function generatePrintHTML(params) {
         <style>
             @font-face {
                 font-family: 'ChillSerif';
-                src: url('assets/fonts/ChillJinshuSongRegular.woff') format('woff');
+                src: url('${fontUrl}') format('woff');
                 font-weight: normal;
                 font-style: normal;
             }

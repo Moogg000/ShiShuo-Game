@@ -29,7 +29,7 @@
         var chapter = currentChapterMeta();
         return (chapter && chapter.events) ? chapter.events.map(function (id) {
             return window.Book.eventById(data.events, id);
-        }) : [];
+        }).filter(function (event) { return event; }) : [];
     }
 
     // ── 侧栏 ─────────────────────────────
@@ -49,6 +49,7 @@
         }
         state.records.forEach(function (record, idx) {
             var event = window.Book.eventById(data.events, record.eventId);
+            if (!event) return;
             var gate = record.gate ? window.Book.gateById(data.gates, record.gate) : null;
             var isBlank = record.mode === 'omit';
             var item = el('<div class="ms-item' + (isBlank ? ' ms-blank' : '') + '">'
@@ -120,11 +121,7 @@
         axisList.innerHTML = '';
         data.axes.forEach(function (axis) {
             var value = state.axes[axis.id] || 0;
-            axisList.appendChild(el('<div class="axis-row">'
-                + '<div class="axis-name">' + axis.name + '</div>'
-                + '<div class="axis-bar"><i style="left:' + window.Book.axisPercent(value) + '%"></i></div>'
-                + '<div class="axis-labels"><span>' + axis.left.label + '</span><span>' + axis.right.label + '</span></div>'
-                + '</div>'));
+            axisList.appendChild(el(window.Book.axisRow(axis, value)));
         });
     }
 
@@ -181,6 +178,7 @@
             if (hit) {
                 state.confidantLost = true;
                 state.rivalTurned = true;
+                renderRail();
             }
 
             // 章节末提供降压机会（仅一次）
@@ -417,10 +415,12 @@
         panel.querySelectorAll('.mode-option').forEach(function (button) { button.disabled = true; });
         var gatePromptText = data.eventsData.record.gatePrompt;
         var picker = el('<div class="gate-pick"><p class="record-prompt" style="margin:0 0 0.6rem">' + gatePromptText + '</p></div>');
-        event.suggested_gates.forEach(function (gateId) {
+        var available = 0;
+        (event.suggested_gates || []).forEach(function (gateId) {
             var gate = window.Book.gateById(data.gates, gateId);
             if (!gate) return;
             var locked = window.Book.isGateLocked(state, data, gateId);
+            if (!locked) available += 1;
             var button = el('<button class="gate-option' + (locked ? ' locked' : '') + '"' + (locked ? ' disabled' : '') + '>'
                 + '<strong>《' + gate.name + '》</strong><small>' + gate.figures + (locked ? ' · 风声太紧，暂不可入' : '') + '</small></button>');
             if (!locked) {
@@ -430,6 +430,14 @@
             }
             picker.appendChild(button);
         });
+        if (available === 0) {
+            picker.appendChild(el('<p class="record-prompt" style="color:#762f27">无处落笔，只得不记。</p>'));
+            var skip = el('<button class="continue-button">留白<span>→</span></button>');
+            skip.addEventListener('click', function () {
+                commitRecord(event, choiceIndex, 'omit', null, panel);
+            });
+            picker.appendChild(skip);
+        }
         panel.querySelector('.mode-list').hidden = true;
         panel.querySelector('.record-prompt').hidden = true;
         panel.appendChild(picker);
@@ -501,9 +509,7 @@
             if (beatIndex < finale.beats.length) {
                 var beat = finale.beats[beatIndex];
                 beatIndex += 1;
-                beatsBox.appendChild(el('<div class="beat' + (beat.speaker === '旁白' ? ' narration' : '') + '">'
-                    + '<span class="speaker">' + beat.speaker + (beat.speaker === '旁白' ? '' : ' 曰') + '</span>'
-                    + '<p>' + beat.text + '</p></div>'));
+                beatsBox.appendChild(window.Book.beatNode(beat));
                 actionsBox.innerHTML = '';
                 var button = el('<button class="continue-button">继续<span>→</span></button>');
                 button.addEventListener('click', nextBeat);
@@ -616,11 +622,6 @@
             var button = el('<button class="mode-option">'
                 + '<strong>' + option.label + '</strong><small>' + option.desc + '</small></button>');
             button.addEventListener('click', function () {
-                // 处置后仍有直笔而坚持全本 → Bad End
-                if (option.fate === 'submitted' && state.pressure >= 4 && findCensorTarget()) {
-                    triggerBadEnd();
-                    return;
-                }
                 state.finale = state.finale || {};
                 state.finale.fate = option.fate;
                 window.Book.writeState(state);

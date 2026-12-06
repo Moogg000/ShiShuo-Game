@@ -17,11 +17,7 @@
     var el = window.Book.el;
 
     function renderBeat(beat) {
-        var isNarration = beat.speaker === '旁白';
-        var node = el('<div class="beat' + (isNarration ? ' narration' : '') + '">'
-            + '<span class="speaker">' + beat.speaker + (isNarration ? '' : ' 曰') + '</span>'
-            + '<p>' + beat.text + '</p></div>');
-        beatsBox.appendChild(node);
+        beatsBox.appendChild(window.Book.beatNode(beat));
     }
 
     function showBeats(data, index) {
@@ -86,12 +82,9 @@
         axisRows.innerHTML = '';
         data.axes.forEach(function (axis) {
             var value = pickedAxes[axis.id] || 0;
-            axisRows.appendChild(el('<div class="axis-row">'
-                + '<div class="axis-name">' + axis.name + '</div>'
-                + '<div class="axis-bar"><i style="left:' + window.Book.axisPercent(value) + '%"></i></div>'
-                + '<div class="axis-labels"><span>' + axis.left.label + '</span><span>' + axis.right.label + '</span></div>'
-                + '<div class="axis-desc"><span>' + axis.left.desc + '</span><span>' + axis.right.desc + '</span></div>'
-                + '</div>'));
+            axisRows.appendChild(el(window.Book.axisRow(axis, value, {
+                desc: { left: axis.left.desc, right: axis.right.desc }
+            })));
         });
 
         var cards = document.getElementById('affinity-cards');
@@ -130,9 +123,10 @@
 
     function showResume(state) {
         var finished = state.finale && state.finale.fate;
+        var chapterText = chineseNumerals[state.chapter - 1] || String(state.chapter || '');
         resumeText.textContent = finished
             ? '《世说新书》已成。门客' + state.name + '的旅程已了。'
-            : '门客' + state.name + '行至第' + chineseNumerals[state.chapter - 1] + '章，书稿' + state.records.length + '条在囊。';
+            : '门客' + state.name + '行至第' + chapterText + '章，书稿' + state.records.length + '条在囊。';
         resumeActions.innerHTML = '';
         if (finished) {
             resumeActions.appendChild(el('<button class="continue-button" data-go="ending">重读书末<span>→</span></button>'));

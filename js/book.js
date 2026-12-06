@@ -38,6 +38,8 @@
             if (!raw) return null;
             var state = JSON.parse(raw);
             if (!state || state.version !== 1) return null;
+            // 损坏存档（章节越界）视为无效，交由各页重新开局的引导
+            if (typeof state.chapter !== 'number' || state.chapter < 2 || state.chapter > 5) return null;
             // 补齐可能缺失的字段，容忍旧档
             var fresh = freshState();
             Object.keys(fresh).forEach(function (key) {
@@ -106,6 +108,8 @@
             data.finale = data.eventsData.finale;
             return data;
         });
+        // 失败时清空缓存，允许下次调用重试
+        dataPromise.catch(function () { dataPromise = null; });
         return dataPromise;
     }
 
@@ -121,9 +125,43 @@
         return template.content.firstElementChild;
     }
 
+    // HTML 转义：玩家名等动态内容插入 HTML 前使用
+    function escapeHTML(value) {
+        return String(value === undefined || value === null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // 对话条（beat）节点：origin 开场与 journey 终章共用
+    function beatNode(beat) {
+        var isNarration = beat.speaker === '旁白';
+        return el('<div class="beat' + (isNarration ? ' narration' : '') + '">'
+            + '<span class="speaker">' + beat.speaker + (isNarration ? '' : ' 曰') + '</span>'
+            + '<p>' + beat.text + '</p></div>');
+    }
+
     // 轴线坐标（-3..3）→ 百分比（8%..92%），全流程统一
     function axisPercent(value) {
         return 50 + (clampAxis(value) / 3) * 42;
+    }
+
+    // 坐标轴行 HTML：origin 结果页 / journey 侧栏 / ending 网页共用。
+    // options.desc 传入时显示 .axis-desc（左右文案由调用方给定，保留各处差异）。
+    function axisRow(axis, value, options) {
+        options = options || {};
+        var html = '<div class="axis-row">';
+        if (options.name !== false) {
+            html += '<div class="axis-name">' + axis.name + '</div>';
+        }
+        html += '<div class="axis-bar"><i style="left:' + axisPercent(value) + '%"></i></div>'
+            + '<div class="axis-labels"><span>' + axis.left.label + '</span><span>' + axis.right.label + '</span></div>';
+        if (options.desc) {
+            html += '<div class="axis-desc"><span>' + options.desc.left + '</span><span>' + options.desc.right + '</span></div>';
+        }
+        return html + '</div>';
     }
 
     // 注册压力阈值跨越回调（由 journey.js 注入）
@@ -160,6 +198,15 @@
         return {
             closest: scored[0].sage,
             farthest: scored[scored.length - 1].sage
+        };
+    }
+
+    // 书稿分区：recorded（非留白）与 blanks（留白），结局页与 PDF 共用
+    function partitionRecords(state) {
+        var records = (state && state.records) || [];
+        return {
+            recorded: records.filter(function (record) { return record.mode !== 'omit'; }),
+            blanks: records.filter(function (record) { return record.mode === 'omit'; })
         };
     }
 
@@ -202,7 +249,7 @@
         if (!gateId) return false;
         if (state.lockedGates && state.lockedGates.indexOf(gateId) !== -1) return true;
         var pressure = state.pressure || 0;
-        var heavyGates = (data && data.pressure && data.pressure.heavyGates) || ['deren', 'fangzheng', 'yaliang'];
+        var heavyGates = (data && data.pressure && data.pressure.heavyGates) || [];
         if (pressure >= 3 && heavyGates.indexOf(gateId) !== -1) return true;
         return false;
     }
@@ -228,13 +275,14 @@
             Object.keys(delta).forEach(function (axisId) {
                 state.axes[axisId] = clampAxis((state.axes[axisId] || 0) + delta[axisId]);
             });
-            var gateLock = opt.gateLock || [];
+            // 默认锁重门，与 heavyGates 配置保持一致
+            var gateLock = opt.gateLock || (data.pressure && data.pressure.heavyGates) || [];
             gateLock.forEach(function (g) {
                 if (state.lockedGates.indexOf(g) === -1) state.lockedGates.push(g);
             });
         }
 
-        state.reliefUsed = true;
+        // reliefUsed 由 UI 层（journey.js 的 finishRelief）统一标记，避免重复
         return true;
     }
 
@@ -315,11 +363,12 @@
         var blanks = state.records.filter(function (record) { return record.mode === 'omit'; });
         var zhuanClauses = recorded.map(function (record) {
             var event = eventById(data.events, record.eventId);
-            var choice = event.choices[record.choiceIndex];
+            var choice = event && event.choices ? event.choices[record.choiceIndex] : null;
+            if (!event || !choice) return '';
             return '于《' + event.title + '》' + choice.zhuan;
-        });
+        }).filter(function (clause) { return clause; });
         var dominant = dominantGate(state, data) || data.gates[0];
-        var text = '门客' + state.name + '，受命采魏晋轶事。所历九事，记' + recorded.length + '，'
+        var text = '门客' + escapeHTML(state.name) + '，受命采魏晋轶事。所历九事，记' + recorded.length + '，'
             + (blanks.length > 0 ? '阙' + blanks.length + '，' : '无阙，')
             + '其取舍曰：' + (zhuanClauses.length > 0 ? zhuanClauses.join('；') + '。' : '未着一字。')
             + '所记之卷，以《' + dominant.name + '》为最厚——' + dominant.closing
@@ -333,7 +382,12 @@
     }
 
     window.Book = {
+        STORAGE_KEY: STORAGE_KEY,
         MODE_MARKS: MODE_MARKS,
+        beatNode: beatNode,
+        axisRow: axisRow,
+        partitionRecords: partitionRecords,
+        escapeHTML: escapeHTML,
         loadData: loadData,
         freshState: freshState,
         readState: readState,

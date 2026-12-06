@@ -84,8 +84,7 @@
       "label": "献媚权贵·自省向慎",
       "desc": "风声 -1，三条轴线强制向「名教/理/慎」各偏移 -1（上限 -3），且本章剩余事件不可记入重门",
       "permanentCost": { "type": "axis_shift_and_gate_lock" },
-      "axisDelta": { "lijiao": -1, "qingli": -1, "kuangshen": -1 },
-      "gateLock": ["deren", "fangzheng", "yaliang"]
+      "axisDelta": { "lijiao": -1, "qingli": -1, "kuangshen": -1 }
     }
   ]
 }

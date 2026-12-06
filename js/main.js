@@ -96,7 +96,7 @@
         if (bgReady && fontReady) drawTitleScreen();
     });
 
-    const SAVE_KEY = 'shishuo-book-v1';
+    const SAVE_KEY = window.Book.STORAGE_KEY;
 
     // 是否玩过：以编书人玩法的存档为准（完成第一章受命后即写入存档）。
     function hasPlayed() {
