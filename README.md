@@ -176,7 +176,11 @@ python -m http.server 8000
 - **图鉴收集**：跨周目记录结局命运、刊行档位、Bad End 变体与结识名士（`shishuo-collection-v1`）。
 - **分享图**：结局页一键生成 PNG 分享图。
 - **PWA**：`manifest.webmanifest` + `sw.js`，本地服务器首次访问后可离线续玩。
-- **端到端测试**：`tests/e2e.js`（Playwright，可用系统 Edge，无需额外下载浏览器）。
+- **端到端测试**：`tests/e2e.js`（Playwright，可用系统 Edge，无需额外下载浏览器）：
+  ```bash
+  npm install --no-save playwright-core
+  node tests/e2e.js
+  ```
 
 ## 字体
 

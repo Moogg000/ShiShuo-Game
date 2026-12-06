@@ -60,7 +60,7 @@
             var isBlank = record.mode === 'omit';
             var item = el('<div class="ms-item' + (isBlank ? ' ms-blank' : '') + '">'
                 + '<span class="ms-title">' + event.title + '</span>'
-                + '<span class="ms-gate">' + (isBlank ? '阙' : '《' + gate.name + '》') + '</span>'
+                + '<span class="ms-gate">' + (isBlank || !gate ? '阙' : '《' + gate.name + '》') + '</span>'
                 + '<span class="ms-mode">' + MODE_MARKS[record.mode] + '</span>'
                 + '</div>');
             // 销毁草稿时可点击移除
@@ -475,9 +475,10 @@
         // 锁定按钮
         panel.querySelectorAll('button').forEach(function (button) { button.disabled = true; });
 
+        var gate = gateId ? window.Book.gateById(data.gates, gateId) : null;
         var note = mode === 'omit'
             ? '此页留白。'
-            : '已记入《' + window.Book.gateById(data.gates, gateId).name + '》。';
+            : (gate ? '已记入《' + gate.name + '》。' : '已记入。');
         if (pressureDelta > 0) note += ' 风声 +' + pressureDelta + '。';
 
         var actions = el('<div class="flow-actions"><p class="record-prompt">' + note + '</p>'

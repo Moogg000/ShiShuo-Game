@@ -113,7 +113,7 @@
                 qingli: window.Book.clampAxis(pickedAxes.qingli),
                 kuangshen: window.Book.clampAxis(pickedAxes.kuangshen)
             };
-            // 保存三试结束时的初始轴快照，供结局页与 PDF 对比
+            // 保存六试结束时的初始轴快照，供结局页与 PDF 对比
             state.initialAxes = {
                 lijiao: state.axes.lijiao,
                 qingli: state.axes.qingli,

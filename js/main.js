@@ -82,7 +82,7 @@
         markBackgroundReady();
     };
     window.ShiShuoConfigReady.then(function (config) {
-        bg.src = (config.backgrounds && config.backgrounds.title) || 'assets/images/bg.png';
+        bg.src = (config.backgrounds && config.backgrounds.title) || 'assets/images/bg.webp';
     });
 
     if (document.fonts && document.fonts.load) {

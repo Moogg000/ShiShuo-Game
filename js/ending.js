@@ -40,8 +40,8 @@
                 return record.mode !== 'omit' && record.gate === gate.id;
             }).map(function (record) {
                 var event = window.Book.eventById(data.events, record.eventId);
-                return event.title + '（' + window.Book.MODE_MARKS[record.mode] + '）';
-            });
+                return event ? event.title + '（' + window.Book.MODE_MARKS[record.mode] + '）' : '';
+            }).filter(function (text) { return text; });
             if (items.length === 0) return;
             emptyToc = false;
             tocBox.appendChild(el('<div class="toc-row">'
@@ -207,7 +207,7 @@
 
         y += 90;
         ctx.font = font(34);
-        var note = window.Book.buildEditorNote(state, data);
+        var note = window.Book.buildEditorNote(state, data).replace(/<[^>]*>/g, '');
         var line = '', lines = [];
         for (var i = 0; i < note.length; i++) {
             line += note[i];
@@ -304,6 +304,10 @@
     }
 
     function renderFate(data, state) {
+        // Bad End：书的命运即变体绝笔，而非"藏之名山"
+        if (state.badEnd) {
+            return { title: state.badEnd.title || '绝笔', text: state.badEnd.lead || '' };
+        }
         var submitted = state.finale && state.finale.fate === 'submitted';
         var deleted = state.finale && state.finale.deletion;
 
@@ -567,7 +571,7 @@ function generatePrintHTML(params) {
         <style>
             @font-face {
                 font-family: 'ChillSerif';
-                src: url('${fontUrl}') format('woff');
+                src: url('${fontUrl}') format('woff2');
                 font-weight: normal;
                 font-style: normal;
             }
@@ -575,7 +579,7 @@ function generatePrintHTML(params) {
                 size: A4;
                 margin: 2cm;
                 @bottom-center {
-                    font-family: 'ChillSerif', serif;
+                    font-family: serif;
                     font-size: 9pt;
                     content: "世说新书 · ${playerName}编 · " counter(page);
                 }
@@ -666,7 +670,7 @@ function generatePrintHTML(params) {
         <div class="chapter editor-note-page">
             <h2>编者心境变迁</h2>
             <div class="section">
-                <p class="stat-item"><strong>三试定底色时：</strong>名教←→自然 ${initialAxesPdf.lijiao >= 0 ? '+' : ''}${initialAxesPdf.lijiao}，情↔理 ${initialAxesPdf.qingli >= 0 ? '+' : ''}${initialAxesPdf.qingli}，狂↔慎 ${initialAxesPdf.kuangshen >= 0 ? '+' : ''}${initialAxesPdf.kuangshen}。</p>
+                <p class="stat-item"><strong>六试定底色时：</strong>名教←→自然 ${initialAxesPdf.lijiao >= 0 ? '+' : ''}${initialAxesPdf.lijiao}，情↔理 ${initialAxesPdf.qingli >= 0 ? '+' : ''}${initialAxesPdf.qingli}，狂↔慎 ${initialAxesPdf.kuangshen >= 0 ? '+' : ''}${initialAxesPdf.kuangshen}。</p>
                 <div class="pdf-axis-label" style="margin-top:0.6em; font-size:0.9em; color:#555;">初始底色坐标</div>
                 <div class="pdf-axis-group" style="margin:0.5em 0 1.5em 0;">${pdfInitialAxisHtml}</div>
                 <p class="stat-item"><strong>九事编毕时：</strong>名教←→自然 ${finalAxesPdf.lijiao >= 0 ? '+' : ''}${finalAxesPdf.lijiao}，情↔理 ${finalAxesPdf.qingli >= 0 ? '+' : ''}${finalAxesPdf.qingli}，狂↔慎 ${finalAxesPdf.kuangshen >= 0 ? '+' : ''}${finalAxesPdf.kuangshen}。</p>
