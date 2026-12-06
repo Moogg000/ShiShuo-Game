@@ -3,12 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#762f27">
     <title>世说·编书人 · 游戏说明</title>
     <link rel="icon" href="assets/images/favicon.ico" type="image/x-icon">
     <style>
         @font-face {
             font-family: 'Chill Jinshu Song';
-            src: url('assets/fonts/ChillJinshuSongRegular.woff') format('woff');
+            src: url('assets/fonts/ChillJinshuSongRegular.subset.woff2') format('woff2'),
+                 url('assets/fonts/ChillJinshuSongRegular.subset.woff') format('woff');
             font-display: swap;
         }
 
@@ -53,12 +56,13 @@
     <ul class="rule-list">
         <li><strong>直书其事</strong>：一字不改，风声 <strong>+2</strong>。</li>
         <li><strong>微词书之</strong>：记其言而略其事，风声 <strong>+1</strong>。</li>
+        <li><strong>削其事，存其言</strong>：删去事件始末，只留人物言辞，风声 <strong>+0</strong>。</li>
         <li><strong>留白不记</strong>：只留一页空纸，风声 <strong>+0</strong>。</li>
     </ul>
     <p>风声越高，代价越大：</p>
     <ul class="rule-list">
         <li><strong>风声 ≥ 3</strong>：重门（德行、方正、雅量）锁定不可选；知音隐退；诤友反水，化为密告者并压低你的三条坐标。</li>
-        <li><strong>风声 ≥ 4</strong>：书成之日须先逐条处置直笔；拒绝处置将触发 <strong>Bad End</strong>（入狱、流放、除名籍，由你的坐标决定）。</li>
+        <li><strong>风声 ≥ 3</strong>：书成之日须先逐条处置直笔；拒绝处置将触发 <strong>Bad End</strong>（入狱、流放、除名籍，由你的坐标决定）。</li>
         <li>风声还决定<strong>刊行档位</strong>：0–1 正常、2 残本、3 禁书、4 绝笔。</li>
     </ul>
 
@@ -86,7 +90,9 @@
         <ul>
             <li>数据经 <code>fetch</code> 加载，请通过本地服务器打开（如 <code>node .preview-server.js</code> 或 <code>python -m http.server</code>），不要直接双击 HTML 文件。</li>
             <li>进度自动保存在本机浏览器（<code>localStorage</code>），可随时续玩。</li>
-            <li>结局页可将你编成的书导出为 PDF。</li>
+            <li>结局页可将你编成的书导出为 PDF，也可生成 PNG 分享图。</li>
+            <li>结局页查看跨周目<strong>图鉴</strong>（结局命运、刊行档位、Bad End、名士）。</li>
+            <li>支持 <strong>PWA</strong>：经本地服务器首次访问后可离线续玩。</li>
         </ul>
     </div>
 
@@ -94,5 +100,6 @@
         <a href="index.html">返回首页</a>
         <a class="primary" href="origin.html">直接受命编书</a>
     </div>
+    <script>if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { navigator.serviceWorker.register('sw.js'); }</script>
 </body>
 </html>

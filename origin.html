@@ -3,6 +3,8 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#762f27">
 	<title>第一章 · 建康受命 · 世说编书人</title>
 	<link rel="icon" href="assets/images/favicon.ico" type="image/x-icon">
 	<link rel="stylesheet" href="css/style.css">
@@ -26,7 +28,7 @@
 				<div class="flow-actions" id="resume-actions"></div>
 			</section>
 
-			<section id="origin-flow">
+			<section id="origin-flow" aria-live="polite">
 				<div id="beats"></div>
 				<div class="flow-actions" id="beats-actions" hidden></div>
 
@@ -58,5 +60,6 @@
 	</div>
 	<script src="js/book.js"></script>
 	<script src="js/origin.js"></script>
+    <script>if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { navigator.serviceWorker.register('sw.js'); }</script>
 </body>
 </html>

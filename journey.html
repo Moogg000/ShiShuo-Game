@@ -3,6 +3,8 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#762f27">
 	<title>游历 · 世说编书人</title>
 	<link rel="icon" href="assets/images/favicon.ico" type="image/x-icon">
 	<link rel="stylesheet" href="css/style.css">
@@ -21,7 +23,16 @@
 		<main class="journey-layout">
 			<section class="study-stage">
 				<div class="stage-topline"><span id="stage-place"></span><span id="stage-step"></span></div>
-				<div id="flow"></div>
+				<div class="route-map" aria-label="游历路线">
+					<svg viewBox="0 0 640 96" role="img">
+						<polyline class="route-line" points="60,58 220,30 400,58 580,30" fill="none"/>
+						<g class="route-node" data-place="jiankang"><circle cx="60" cy="58" r="7"/><text x="60" y="86">建康</text></g>
+						<g class="route-node" data-place="luoyang"><circle cx="220" cy="30" r="7"/><text x="220" y="16">洛阳</text></g>
+						<g class="route-node" data-place="shanyang"><circle cx="400" cy="58" r="7"/><text x="400" y="86">山阳</text></g>
+						<g class="route-node" data-place="kuaiji"><circle cx="580" cy="30" r="7"/><text x="580" y="16">会稽</text></g>
+					</svg>
+				</div>
+				<div id="flow" aria-live="polite"></div>
 			</section>
 
 			<aside class="book-rail">
@@ -45,5 +56,6 @@
 	</div>
 	<script src="js/book.js"></script>
 	<script src="js/journey.js"></script>
+    <script>if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { navigator.serviceWorker.register('sw.js'); }</script>
 </body>
 </html>

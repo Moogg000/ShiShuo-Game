@@ -85,6 +85,39 @@
 
     var dataPromise = null;
     var pressureThresholdCallback = null;
+
+    // 数据校验：内容扩展时及早发现引用缺失（仅告警，不阻断游戏）
+    function validateData(data) {
+        var problems = [];
+        var gateIds = {};
+        (data.gates || []).forEach(function (g) { gateIds[g.id] = true; });
+        var sageIds = {};
+        (data.sages || []).forEach(function (s) { sageIds[s.id] = true; });
+        var eventIds = {};
+        (data.events || []).forEach(function (ev) { eventIds[ev.id] = true; });
+        (data.events || []).forEach(function (ev) {
+            (ev.suggested_gates || []).forEach(function (gid) {
+                if (!gateIds[gid]) problems.push('事件 ' + ev.id + ' 建议门不存在: ' + gid);
+            });
+            (ev.choices || []).forEach(function (choice, index) {
+                if (choice.aftermath && choice.aftermath.sage && !sageIds[choice.aftermath.sage]) {
+                    problems.push('事件 ' + ev.id + ' 选择 ' + index + ' 名士不存在: ' + choice.aftermath.sage);
+                }
+            });
+        });
+        (data.chapters || []).forEach(function (chapter) {
+            (chapter.events || []).forEach(function (eid) {
+                if (!eventIds[eid]) problems.push('章节 ' + chapter.id + ' 事件不存在: ' + eid);
+            });
+        });
+        var p = data.pressure || {};
+        (p.heavyGates || []).concat(p.demoteGates || []).forEach(function (gid) {
+            if (!gateIds[gid]) problems.push('pressure 门不存在: ' + gid);
+        });
+        if (problems.length) console.warn('数据校验发现问题：\n' + problems.join('\n'));
+        return problems;
+    }
+
     function loadData() {
         if (dataPromise) return dataPromise;
         dataPromise = Promise.all([
@@ -106,6 +139,7 @@
             data.events = data.eventsData.events;
             data.chapters = data.eventsData.chapters;
             data.finale = data.eventsData.finale;
+            validateData(data);
             return data;
         });
         // 失败时清空缓存，允许下次调用重试
@@ -199,6 +233,28 @@
             closest: scored[0].sage,
             farthest: scored[scored.length - 1].sage
         };
+    }
+
+    // 图鉴收集：跨周目记录已解锁的结局、刊行档、Bad End 与名士
+    var COLLECTION_KEY = 'shishuo-collection-v1';
+    function readCollection() {
+        try {
+            return JSON.parse(localStorage.getItem(COLLECTION_KEY)) || {};
+        } catch (error) {
+            return {};
+        }
+    }
+    function unlockCollection(kind, id) {
+        var collection = readCollection();
+        collection[kind] = collection[kind] || [];
+        if (id !== undefined && id !== null && collection[kind].indexOf(String(id)) === -1) {
+            collection[kind].push(String(id));
+            try {
+                localStorage.setItem(COLLECTION_KEY, JSON.stringify(collection));
+            } catch (error) {
+                console.warn('图鉴保存失败：', error);
+            }
+        }
     }
 
     // 书稿分区：recorded（非留白）与 blanks（留白），结局页与 PDF 共用
@@ -368,7 +424,7 @@
             return '于《' + event.title + '》' + choice.zhuan;
         }).filter(function (clause) { return clause; });
         var dominant = dominantGate(state, data) || data.gates[0];
-        var text = '门客' + escapeHTML(state.name) + '，受命采魏晋轶事。所历九事，记' + recorded.length + '，'
+        var text = '门客<span class="player-name">' + escapeHTML(state.name) + '</span>，受命采魏晋轶事。所历九事，记' + recorded.length + '，'
             + (blanks.length > 0 ? '阙' + blanks.length + '，' : '无阙，')
             + '其取舍曰：' + (zhuanClauses.length > 0 ? zhuanClauses.join('；') + '。' : '未着一字。')
             + '所记之卷，以《' + dominant.name + '》为最厚——' + dominant.closing
@@ -388,6 +444,9 @@
         axisRow: axisRow,
         partitionRecords: partitionRecords,
         escapeHTML: escapeHTML,
+        validateData: validateData,
+        readCollection: readCollection,
+        unlockCollection: unlockCollection,
         loadData: loadData,
         freshState: freshState,
         readState: readState,

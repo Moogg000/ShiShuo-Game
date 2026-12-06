@@ -16,9 +16,15 @@
         var closest = match.closest;
         var farthest = match.farthest;
 
+        // 图鉴解锁
+        window.Book.unlockCollection('fate', state.finale && state.finale.fate);
+        window.Book.unlockCollection('pub', String(window.Book.getPublicationTier(state, data).maxPressure));
+        window.Book.unlockCollection('sage', closest.id);
+        window.Book.unlockCollection('sage', farthest.id);
+
         // ── 卷首 ──
         body.appendChild(el('<div class="scene-card">'
-            + '<span class="place">临川王刘义庆 命编 · 门客' + window.Book.escapeHTML(state.name) + ' 撰</span>'
+            + '<span class="place">临川王刘义庆 命编 · 门客<span class="player-name">' + window.Book.escapeHTML(state.name) + '</span> 撰</span>'
             + '<h2>书成</h2>'
             + '<p class="scene-text">建康的雪落下时，书稿誊清了。你把最后一卷合上，忽然想起出发那天书房里的烛火。'
             + '全书历九事，记' + recorded.length + '事，' + (blanks.length > 0 ? '阙' + blanks.length + '处。' : '无阙。') + '</p>'
@@ -122,17 +128,142 @@
         var actions = el('<div class="ending-actions">'
             + '<button id="btn-restart">焚稿，另编一卷</button>'
             + '<a href="index.html">回建康城去</a>'
-            + '<button id="btn-export-pdf">另存为PDF</button></div>');
+            + '<button id="btn-export-pdf">另存为PDF</button>'
+            + '<button id="btn-share">生成分享图</button></div>');
         actions.querySelector('#btn-restart').addEventListener('click', function () {
             window.Book.clearState();
             window.location.href = 'origin.html';
         });
         actions.querySelector('#btn-export-pdf').addEventListener('click', exportBookAsPDF);
+        actions.querySelector('#btn-share').addEventListener('click', function () { shareCard(data, state); });
         body.appendChild(actions);
+        renderCollection(data, state);
+    }
+
+    // 生成结局分享图（Canvas → PNG 下载）
+    async function shareCard(data, state) {
+        try { await document.fonts.load('500 46px "Chill Jinshu Song"'); } catch (e) {}
+        try { await document.fonts.ready; } catch (e) {}
+        var canvas = document.createElement('canvas');
+        var W = 1080, H = 1350;
+        canvas.width = W;
+        canvas.height = H;
+        var ctx = canvas.getContext('2d');
+        var font = function (size, weight) { return (weight || 500) + ' ' + size + 'px "Chill Jinshu Song", serif'; };
+
+        ctx.fillStyle = '#f7f0df';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#762f27';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(48, 48, W - 96, H - 96);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(64, 64, W - 128, H - 128);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#762f27';
+        ctx.font = font(110, 600);
+        ctx.fillText('世说新书', W / 2, 220);
+        ctx.font = font(44);
+        ctx.fillStyle = '#5c5042';
+        var namePrefix = '门客 ';
+        var nameSuffix = ' 撰';
+        var prefixW = ctx.measureText(namePrefix).width;
+        ctx.font = '600 44px serif';
+        var nameW = ctx.measureText(state.name).width;
+        ctx.font = font(44);
+        var suffixW = ctx.measureText(nameSuffix).width;
+        var startX = (W - (prefixW + nameW + suffixW)) / 2;
+        ctx.fillText(namePrefix, startX, 300);
+        ctx.font = '600 44px serif';
+        ctx.fillText(state.name, startX + prefixW, 300);
+        ctx.font = font(44);
+        ctx.fillText(nameSuffix, startX + prefixW + nameW, 300);
+
+        ctx.beginPath();
+        ctx.moveTo(240, 350);
+        ctx.lineTo(W - 240, 350);
+        ctx.strokeStyle = 'rgba(118, 47, 39, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        var recorded = state.records.filter(function (r) { return r.mode !== 'omit'; });
+        var blanks = state.records.length - recorded.length;
+        var fate = renderFate(data, state);
+        var y = 480;
+        ctx.font = font(46);
+        ctx.fillStyle = '#342d26';
+        ctx.fillText('历九事  记 ' + recorded.length + '  阙 ' + blanks, W / 2, y);
+        y += 80;
+        ctx.fillText('风声 ' + state.pressure + ' / ' + data.pressure.max, W / 2, y);
+        y += 80;
+        ctx.fillStyle = '#762f27';
+        ctx.fillText('书的命运 · ' + fate.title, W / 2, y);
+
+        var match = window.Book.affinity(data.sages, state.axes);
+        y += 120;
+        ctx.font = font(40);
+        ctx.fillStyle = '#5c5042';
+        ctx.fillText('知音 ' + match.closest.name + ' · 诤友 ' + match.farthest.name, W / 2, y);
+
+        y += 90;
+        ctx.font = font(34);
+        var note = window.Book.buildEditorNote(state, data);
+        var line = '', lines = [];
+        for (var i = 0; i < note.length; i++) {
+            line += note[i];
+            if (ctx.measureText(line).width > W - 240) { lines.push(line); line = ''; }
+            if (lines.length === 4) break;
+        }
+        if (line && lines.length < 5) lines.push(line);
+        ctx.fillStyle = '#6b5d4d';
+        lines.forEach(function (text, idx) { ctx.fillText(text, W / 2, y + idx * 52); });
+
+        ctx.font = font(32);
+        ctx.fillStyle = '#917e6b';
+        ctx.fillText(new Date().toLocaleDateString('zh-CN'), W / 2, H - 120);
+
+        canvas.toBlob(function (blob) {
+            if (!blob) return;
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = '世说新书-' + state.name + '.png';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        });
+    }
+
+    function renderCollection(data, state) {
+        var collection = window.Book.readCollection();
+        var fates = ['submitted', 'hidden', 'badend'];
+        var tiers = (data.pressure && data.pressure.publicationTiers) || [];
+        var badends = (data.pressure && data.pressure.badEndVariants) || [];
+        var sages = data.sages || [];
+        var count = function (kind) { return (collection[kind] || []).length; };
+        var items = [
+            { n: count('fate'), total: fates.length, label: '结局命运' },
+            { n: count('pub'), total: tiers.length, label: '刊行档位' },
+            { n: count('badend'), total: badends.length, label: 'Bad End' },
+            { n: count('sage'), total: sages.length, label: '结识名士' }
+        ];
+        var html = '<div class="scene-card collection-card" style="margin-top:1.6rem">'
+            + '<span class="place">图鉴 · 历代门客</span><h2>你的收藏</h2>'
+            + '<div class="collection-grid">'
+            + items.map(function (item) {
+                return '<div class="collection-item"><strong>' + item.n + ' / ' + item.total + '</strong><span>' + item.label + '</span></div>';
+            }).join('')
+            + '</div></div>';
+        body.appendChild(el(html));
     }
 
     function renderBadEnd(data, state) {
         var variant = state.badEnd;
+        window.Book.unlockCollection('badend', variant.id);
+        window.Book.unlockCollection('fate', 'badend');
+        var match = window.Book.affinity(data.sages, state.axes);
+        window.Book.unlockCollection('sage', match.closest.id);
+        window.Book.unlockCollection('sage', match.farthest.id);
         var title = variant.title || '绝笔';
         var lead = variant.lead || '';
         var text = variant.text || '';
@@ -158,15 +289,18 @@
         // 行动：导出 PDF、焚稿重来
         var actions = el('<div class="ending-actions">'
             + '<button id="btn-export-pdf-badend">导出此局 PDF</button>'
+            + '<button id="btn-share-badend">生成分享图</button>'
             + '<button id="btn-restart-badend">焚稿，另编一卷</button></div>');
         actions.querySelector('#btn-export-pdf-badend').addEventListener('click', function () {
             exportBookAsPDF();
         });
+        actions.querySelector('#btn-share-badend').addEventListener('click', function () { shareCard(data, state); });
         actions.querySelector('#btn-restart-badend').addEventListener('click', function () {
             window.Book.clearState();
             window.location.href = 'origin.html';
         });
         body.appendChild(actions);
+        renderCollection(data, state);
     }
 
     function renderFate(data, state) {
@@ -203,7 +337,9 @@
         renderEnding(data, state);
     }).catch(function (error) {
         console.error('结局数据加载失败：', error);
-        body.innerHTML = '<div class="scene-card"><p class="scene-text">数据加载失败，请通过本地服务器访问后刷新重试。</p></div>';
+        body.innerHTML = '<div class="scene-card"><p class="scene-text">数据加载失败，请通过本地服务器访问。</p>'
+            + '<button class="continue-button" id="btn-retry">重试</button></div>';
+        document.getElementById('btn-retry').addEventListener('click', function () { window.location.reload(); });
     });
 }());
 
@@ -298,7 +434,7 @@ function generatePrintHTML(params) {
     var state = params.state;
     var data = params.data;
     // 打印窗口基于 about:blank，字体需用绝对路径才能加载
-    var fontUrl = new URL('assets/fonts/ChillJinshuSongRegular.woff', window.location.href).href;
+    var fontUrl = new URL('assets/fonts/ChillJinshuSongRegular.subset.woff2', window.location.href).href;
 
     var today = new Date().toLocaleDateString("zh-CN");
     var totalRecorded = recorded.length;
@@ -494,12 +630,13 @@ function generatePrintHTML(params) {
             .pdf-axis-labels { display: flex; justify-content: space-between; color: #555555; font-size: 8pt; letter-spacing: 0.05em; margin-top: 0.12rem; }
             .pdf-axis-label { margin-top:0.6em; font-size:0.9em; color:#555; }
             .pdf-axis-group { margin: 0.5em 0 1.5em 0; }
+            .player-name { font-family: serif; font-weight: 600; }
         </style>
     </head>
     <body>
         <!-- ==== 第一页：标题页 ==== -->
         <div class="title-page">
-            <h1>世说新书 · ${playerName}编</h1>
+            <h1>世说新书 · <span class="player-name">${playerName}</span>编</h1>
             <h2>南朝刘义庆组织编纂</h2>
             <div class="meta">成书于 ${today}</div>
             ${tocHTML}
@@ -512,7 +649,7 @@ function generatePrintHTML(params) {
         <div class="chapter editor-note-page">
             <h2>编者信息</h2>
             <div class="section">
-                <p class="stat-item"><strong>编者姓名：</strong>${playerName}</p>
+                <p class="stat-item"><strong>编者姓名：</strong><span class="player-name">${playerName}</span></p>
                 <p class="stat-item"><strong>编纂身份：</strong>南朝刘义庆门客</p>
                 <p class="stat-item"><strong>成书时间：</strong>${today}</p>
                 <p class="stat-item"><strong>书籍内容：</strong>九件魏晋轶事，记${totalRecorded}事${totalBlanks > 0 ? '，阙' + totalBlanks + '处' : '，无阙'}。</p>

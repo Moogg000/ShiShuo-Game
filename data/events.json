@@ -516,7 +516,7 @@
       }
     ],
     "requestDelete": {
-      "minPressure": 4,
+      "minPressure": 3,
       "lead": "长史入内，与王耳语。王搁下笔，很久没说话。",
       "prompt": "他说得很轻：'书可以呈。几段直笔，须有处置。'——你的处置是？",
       "options": [
@@ -566,6 +566,8 @@
       "recordDesc": "一字不改，具书始末。风声大作。",
       "euphemismLabel": "微词书之",
       "euphemismDesc": "记其言而略其事，春秋笔法。风声渐起。",
+      "cutLabel": "削其事，存其言",
+      "cutDesc": "删去事件始末，只留人物言辞。言可传，事可讳。风声不增。",
       "omitLabel": "留白",
       "omitDesc": "不记，只留一页空纸。风声止，事亦没。"
     },
@@ -573,6 +575,7 @@
     "pressureLabels": {
       "record": 2,
       "euphemism": 1,
+      "cut": 0,
       "omit": 0
     }
   }

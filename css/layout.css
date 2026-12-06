@@ -32,7 +32,7 @@
     background: #e8dfce;
     color: #292620;
     font-family: 'Chill Jinshu Song';
-    --game-background: url('../assets/images/bg_banboo.png');
+    --game-background: url('../assets/images/bg_banboo.webp');
 }
 
 .game-page::before {

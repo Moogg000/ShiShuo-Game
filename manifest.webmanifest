@@ -1,0 +1,21 @@
+{
+  "name": "世说新语 · 编书人",
+  "short_name": "世说编书人",
+  "description": "以《世说新语》为底本的编书网页游戏：游历、遇事、落笔，风声贯穿全程。",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#f5f0e6",
+  "theme_color": "#762f27",
+  "icons": [
+    {
+      "src": "assets/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

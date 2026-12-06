@@ -9,7 +9,7 @@
 每一件事经历四个阶段：**遇事**（情境叙述）→ **应对**（三选一，三种真实存在的解读立场，无对错）→ **后话**（知音或诤友名士引原典回应你的立场）→ **落笔**（记入《德行》《言语》《方正》《雅量》《任诞》《栖逸》其中一门，或不记）。
 
 - **精神坐标**：开场"六试"把玩家放在三条魏晋轴线上（名教↔自然、情↔理、狂↔慎），依坐标匹配知音与诤友名士，游历中持续演变。
-- **风声压力**：敏感事件直书 +2、微词 +1、留白 0。风声 **≥3 即刻生效机制惩罚**（重门锁定、知音隐退、诤友反水施加轴线惩罚），**≥4 触发专属 Bad End**（入狱/流放/除籍）与 **刊行四档分级**（正常/残本/禁书/绝笔）。
+- **风声压力**：敏感事件直书 +2、微词 +1、削事 0、留白 0。风声 **≥3 即刻生效机制惩罚**（重门锁定、知音隐退、诤友反水施加轴线惩罚），**≥4 触发专属 Bad End**（入狱/流放/除籍）与 **刊行四档分级**（正常/残本/禁书/绝笔）。
 - **降压博弈**：全游戏仅 1 次机会（三选一：求知音庇护/销毁草稿/献媚向慎），风声 -1 但伴随永久代价（知音好感 -1 / 删除 1 条记录 / 三轴向慎各 -1 且永久锁重门）。
 - **双维度结局**：你编成的书（目录 + 门类厚薄 + 编者按文言小传 + 知音诤友赠言），以及这本书的命运（全本呈上四档 / 有阙呈上 / 藏之名山 / Bad End 绝笔）。
 
@@ -53,10 +53,17 @@ ShiShuo-Game/
 │   ├── origin.js              # 第一章逻辑（六试、轴坐标、名士匹配、存档跳转）
 │   ├── journey.js             # 游历/落笔/风声/降压/终章逻辑（核心流程）
 │   └── ending.js              # 结局生成（四档刊行、Bad End 绝笔、知音诤友分支、PDF 水印）
+├── manifest.webmanifest      # PWA 清单
+├── sw.js                     # Service Worker（离线缓存）
+├── tests/
+│   └── e2e.js                # Playwright 端到端测试（可选）
 └── assets/
     ├── fonts/
-    │   └── ChillJinshuSongRegular.woff   # Chill Jinshu Song 字体
+    │   ├── ChillJinshuSongRegular.subset.woff2   # 子集字体（WOFF2，约 330KB）
+    │   └── ChillJinshuSongRegular.subset.woff    # 子集字体（WOFF 兜底）
     └── images/
+        ├── bg.webp / bg_banboo.webp
+        └── icon-192.png / icon-512.png / favicon.ico
 ```
 
 ## 预览方式
@@ -91,7 +98,7 @@ python -m http.server 8000
 |------|----------|----------|----------|
 | **1-2** | 即时 | 无机制惩罚 | 右侧栏提示「风声初现/渐起」 |
 | **≥3** | 第三章末渡口、**即刻生效** | 1. 重门（德行/方正/雅量）灰化不可选<br>2. 知音隐退（后话不再现身）<br>3. 诤友反水（后话变威胁，三轴各 -1）<br>4. 右侧栏备注实时显示 | 渡口有人送话「王曰：笔下从容些」 |
-| **≥4** | 第五回复命 | 1. 逐条处置敏感直笔（削事/降门/留白），直至无直笔<br>2. 刊行四档判定<br>3. 拒绝处置、或处置后仍坚持全本 → **Bad End** | 长史耳语「书可呈，直笔须处置」 |
+| **≥3（书成处置）** | 第五回复命 | 1. 逐条处置敏感直笔（削事/降门/留白），直至无直笔<br>2. 刊行四档判定<br>3. 拒绝处置 → **Bad End** | 长史耳语「书可呈，直笔须处置」 |
 
 #### Bad End 三变体（按 priority 从高到低：狂 > 情 > 名教，条件为「或」）
 
@@ -138,10 +145,10 @@ python -m http.server 8000
 
 ## 内容维护
 
-- **加一件事**：在 `data/events.json` 的 `events` 里新增条目（含三种立场选择、各自的名士后话与引文），并在对应 `chapters[].events` 里登记 id，页面自动渲染。`censored: true` 的事件会走"直书/微词/留白"三选项并计入风声。
+- **加一件事**：在 `data/events.json` 的 `events` 里新增条目（含三种立场选择、各自的名士后话与引文），并在对应 `chapters[].events` 里登记 id，页面自动渲染。`censored: true` 的事件会走"直书/微词/削事/留白"四选项并计入风声。
 - **加一位名士**：在 `data/sages.json` 新增条目（三条轴取值 -3..3、小传、言行引文），他会自动参与知音/诤友匹配。
 - **调风声机制**：仅改 `data/pressure.json`——`heavyGates`、`demoteGates`、`refuseRelief`、`badEndVariants`、`publicationTiers`、`reliefOptions`、`warning.minPressure` 等，**无需动 JS**。
-- 存档 key：`shishuo-book-v1`（含 `badEnd`/`reliefUsed`/`confidantLost`/`rivalTurned`/`lockedGates` 等字段）。
+- 存档 key：`shishuo-book-v1`（含 `badEnd`/`reliefUsed`/`confidantLost`/`rivalTurned`/`lockedGates` 等字段）；图鉴收集另存于 `shishuo-collection-v1`。
 
 ## 设计说明
 
@@ -161,6 +168,25 @@ python -m http.server 8000
 4. 浏览器弹出打印预览，选择 **"另存为PDF"** 下载到本地
 5. 用任意 PDF 阅读器打开阅读
 
+## 其他功能
+
+- **六门自由选**：落笔时列出全部六门，建议门高亮；重门在风声 ≥3 时锁定。
+- **削事存言**：敏感事件除直书/微词/留白外，可"削其事，存其言"，不加风声。
+- **游历路线图**：游历页顶部以 SVG 标出建康—洛阳—山阳—会稽，随章节高亮。
+- **图鉴收集**：跨周目记录结局命运、刊行档位、Bad End 变体与结识名士（`shishuo-collection-v1`）。
+- **分享图**：结局页一键生成 PNG 分享图。
+- **PWA**：`manifest.webmanifest` + `sw.js`，本地服务器首次访问后可离线续玩。
+- **端到端测试**：`tests/e2e.js`（Playwright，可用系统 Edge，无需额外下载浏览器）。
+
 ## 字体
 
-项目使用 `assets/fonts/ChillJinshuSongRegular.woff`，即 [Chill Jinshu Song](https://github.com/Warren2060/ChillJinshuSong) 字体。若后续增加生僻字，应单独制作或加载对应字体子集，并确认字体授权允许网页分发。
+页面加载 [Chill Jinshu Song](https://github.com/Warren2060/ChillJinshuSong) 字体的**子集** `assets/fonts/ChillJinshuSongRegular.subset.woff2`（另附 WOFF 兜底），仅保留游戏用字，体积由 9MB 降至约 333KB。源字体 `assets/fonts/ChillJinshuSongRegular.woff` 保留在仓库中，仅用于再生成，页面不加载。
+
+**新增任何文案/事件后，必须重新生成子集**，否则新字会回退系统字体：
+
+```bash
+python tools/build-font-subset.py            # 扫描用字 → 再生成 → 校验
+python tools/build-font-subset.py --check    # 仅校验现有子集是否覆盖全部用字
+```
+
+脚本会扫描全部 `*.html/*.css/*.js/*.json` 的字符并与源字体比对：源字体含而子集缺 → 报错；源字体本身不含的字（如 `×`、`✕`）→ 提示将回退系统字体。字集导出到 `assets/fonts/subset-chars.txt` 便于审查。注意：玩家自取姓名可能含子集外字符，会以系统字体显示，属预期。

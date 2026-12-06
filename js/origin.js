@@ -1,4 +1,10 @@
 (function () {
+    // 防止连点重复推进：继续按钮点击后立即禁用
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('.continue-button');
+        if (button && button.isConnected && !button.disabled) button.disabled = true;
+    });
+
     var beatsBox = document.getElementById('beats');
     var beatsActions = document.getElementById('beats-actions');
     var quizBox = document.getElementById('quiz');
@@ -124,9 +130,10 @@
     function showResume(state) {
         var finished = state.finale && state.finale.fate;
         var chapterText = chineseNumerals[state.chapter - 1] || String(state.chapter || '');
-        resumeText.textContent = finished
-            ? '《世说新书》已成。门客' + state.name + '的旅程已了。'
-            : '门客' + state.name + '行至第' + chapterText + '章，书稿' + state.records.length + '条在囊。';
+        var nameHtml = '<span class="player-name">' + window.Book.escapeHTML(state.name) + '</span>';
+        resumeText.innerHTML = finished
+            ? '《世说新书》已成。门客' + nameHtml + '的旅程已了。'
+            : '门客' + nameHtml + '行至第' + chapterText + '章，书稿' + state.records.length + '条在囊。';
         resumeActions.innerHTML = '';
         if (finished) {
             resumeActions.appendChild(el('<button class="continue-button" data-go="ending">重读书末<span>→</span></button>'));
@@ -158,6 +165,8 @@
         showBeats(data, 0);
     }).catch(function (error) {
         console.error('开场数据加载失败：', error);
-        beatsBox.innerHTML = '<div class="beat narration"><p>数据加载失败，请通过本地服务器访问后刷新重试。</p></div>';
+        beatsBox.innerHTML = '<div class="beat narration"><p>数据加载失败，请通过本地服务器访问。</p>'
+            + '<button class="continue-button" id="btn-retry">重试</button></div>';
+        document.getElementById('btn-retry').addEventListener('click', function () { window.location.reload(); });
     });
 }());

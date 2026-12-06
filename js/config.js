@@ -3,7 +3,7 @@
     // 所有页面脚本通过 window.ShiShuoConfigReady 获取配置。
     const defaultConfig = {
         backgrounds: {
-            title: 'assets/images/bg.png'
+            title: 'assets/images/bg.webp'
         }
     };
 

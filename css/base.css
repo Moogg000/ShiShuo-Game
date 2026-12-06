@@ -1,7 +1,8 @@
 /* 基础层：字体、设计变量与全局重置 */
 @font-face {
     font-family: 'Chill Jinshu Song';
-    src: url('../assets/fonts/ChillJinshuSongRegular.woff') format('woff');
+    src: url('../assets/fonts/ChillJinshuSongRegular.subset.woff2') format('woff2'),
+         url('../assets/fonts/ChillJinshuSongRegular.subset.woff') format('woff');
     font-display: swap;
 }
 
@@ -57,4 +58,17 @@ button:focus-visible {
 button:disabled {
     cursor: not-allowed;
     opacity: 0.7;
+}
+
+/* 玩家昵称：统一使用系统 serif，既强调又避免子集缺字 */
+.player-name { font-family: serif; font-weight: 600; }
+
+/* 尊重系统"减少动态效果"设置 */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

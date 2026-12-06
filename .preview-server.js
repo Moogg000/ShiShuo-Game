@@ -15,7 +15,11 @@ const MIME = {
     '.json': 'application/json; charset=utf-8',
     '.png': 'image/png',
     '.ico': 'image/x-icon',
-    '.woff': 'font/woff'
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.webp': 'image/webp',
+    '.webmanifest': 'application/manifest+json',
+    '.png': 'image/png'
 };
 
 const server = http.createServer((req, res) => {

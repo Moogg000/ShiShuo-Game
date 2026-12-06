@@ -1,4 +1,10 @@
 (function () {
+    // 防止连点重复推进：继续按钮点击后立即禁用
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('.continue-button');
+        if (button && button.isConnected && !button.disabled) button.disabled = true;
+    });
+
     var flow = document.getElementById('flow');
     var progress = document.getElementById('journey-progress');
     var chapterSub = document.getElementById('chapter-sub');
@@ -127,6 +133,13 @@
 
     function refreshHeader() {
         var chapter = currentChapterMeta();
+        // 游历路线高亮
+        var placeMap = { 2: 'luoyang', 3: 'shanyang', 4: 'kuaiji', 5: 'jiankang' };
+        var activePlace = placeMap[state.chapter] || '';
+        var nodes = document.querySelectorAll('.route-node');
+        Array.prototype.forEach.call(nodes, function (node) {
+            node.classList.toggle('is-active', node.getAttribute('data-place') === activePlace);
+        });
         chapterSub.textContent = chapter ? chapter.title : '游历';
         chapterTitle.textContent = state.chapter === 5 ? '复命' : '在' + (chapter ? chapter.title.split('·')[1].trim() : '') + '的道上';
         var events = currentChapterEvents();
@@ -385,6 +398,7 @@
             modes = [
                 { mode: 'record', label: config.recordLabel, desc: config.recordDesc },
                 { mode: 'euphemism', label: config.euphemismLabel, desc: config.euphemismDesc },
+                { mode: 'cut', label: config.cutLabel, desc: config.cutDesc },
                 { mode: 'omit', label: config.omitLabel, desc: config.omitDesc }
             ];
         } else {
@@ -416,16 +430,16 @@
         var gatePromptText = data.eventsData.record.gatePrompt;
         var picker = el('<div class="gate-pick"><p class="record-prompt" style="margin:0 0 0.6rem">' + gatePromptText + '</p></div>');
         var available = 0;
-        (event.suggested_gates || []).forEach(function (gateId) {
-            var gate = window.Book.gateById(data.gates, gateId);
-            if (!gate) return;
-            var locked = window.Book.isGateLocked(state, data, gateId);
+        var suggested = event.suggested_gates || [];
+        data.gates.forEach(function (gate) {
+            var locked = window.Book.isGateLocked(state, data, gate.id);
             if (!locked) available += 1;
-            var button = el('<button class="gate-option' + (locked ? ' locked' : '') + '"' + (locked ? ' disabled' : '') + '>'
-                + '<strong>《' + gate.name + '》</strong><small>' + gate.figures + (locked ? ' · 风声太紧，暂不可入' : '') + '</small></button>');
+            var isSuggested = suggested.indexOf(gate.id) !== -1;
+            var button = el('<button class="gate-option' + (locked ? ' locked' : '') + (isSuggested ? ' suggested' : '') + '"' + (locked ? ' disabled' : '') + '>'
+                + '<strong>《' + gate.name + '》</strong><small>' + gate.figures + (isSuggested ? ' · 建议' : '') + (locked ? ' · 风声太紧，暂不可入' : '') + '</small></button>');
             if (!locked) {
                 button.addEventListener('click', function () {
-                    commitRecord(event, choiceIndex, mode, gateId, panel);
+                    commitRecord(event, choiceIndex, mode, gate.id, panel);
                 });
             }
             picker.appendChild(button);
@@ -539,8 +553,9 @@
     }
 
     function checkBadEndTrigger() {
-        // 压力≥4 且仍有敏感直笔：必须先处置直笔
-        if (state.pressure >= 4 && findCensorTarget()) {
+        // 压力达到处置阈值且仍有敏感直笔：必须先处置直笔
+        var deleteMin = (data.finale.requestDelete && data.finale.requestDelete.minPressure) || 4;
+        if (state.pressure >= deleteMin && findCensorTarget()) {
             decideDeletion();
             return;
         }
@@ -569,10 +584,11 @@
                 applyDeletion(target, option.mode);
                 panel.querySelectorAll('button').forEach(function (item) { item.disabled = true; });
                 if (findCensorTarget()) {
-                    panel.appendChild(el('<p class="record-prompt">书稿已改。还有一处直笔待处置。</p>'));
+                    // 移除已处置面板，避免旧按钮残留
+                    panel.remove();
                     decideDeletion();
                 } else {
-                    panel.appendChild(el('<p class="record-prompt">书稿已改。你看着那处墨迹，很久。</p>'));
+                    panel.remove();
                     decideSubmission();
                 }
             });
@@ -660,6 +676,8 @@
         else showEvent();
     }).catch(function (error) {
         console.error('游历数据加载失败：', error);
-        flow.innerHTML = '<div class="scene-card"><p class="scene-text">数据加载失败，请通过本地服务器访问后刷新重试。</p></div>';
+        flow.innerHTML = '<div class="scene-card"><p class="scene-text">数据加载失败，请通过本地服务器访问。</p>'
+            + '<button class="continue-button" id="btn-retry">重试</button></div>';
+        document.getElementById('btn-retry').addEventListener('click', function () { window.location.reload(); });
     });
 }());
