@@ -4,6 +4,8 @@
 
 代码仓库：[github.com/Moogg000/ShiShuo-Game](https://github.com/Moogg000/ShiShuo-Game/)
 
+[![许可证：MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+
 ## 玩法循环
 
 每一件事经历四个阶段：**遇事**（情境叙述）→ **应对**（三选一，三种真实存在的解读立场，无对错）→ **后话**（知音或诤友名士引原典回应你的立场）→ **落笔**（记入《德行》《言语》《方正》《雅量》《任诞》《栖逸》其中一门，或不记）。
@@ -194,3 +196,9 @@ python tools/build-font-subset.py --check    # 仅校验现有子集是否覆盖
 ```
 
 脚本会扫描全部 `*.html/*.css/*.js/*.json` 的字符并与源字体比对：源字体含而子集缺 → 报错；源字体本身不含的字（如 `×`、`✕`）→ 提示将回退系统字体。字集导出到 `assets/fonts/subset-chars.txt` 便于审查。注意：玩家自取姓名可能含子集外字符，会以系统字体显示，属预期。
+
+## 许可证
+
+本项目采用 [MIT + No Capture License（MITNC-1.1）](LICENSE)。除许可证中定义的「Excluded Party」外，任何人均可免费使用、复制、修改、发布、分发、再许可及销售本项目。
+
+`MITNC-1.1` 不是 OSI 认可的开源许可证；它对满足特定「捕获公共知识并限制公共研究或公平访问」条件的实体保留全部权利，并明确保留文本与数据挖掘权利。完整条款、定义、例外与免责声明以 [LICENSE](LICENSE) 为准。
